@@ -67,32 +67,31 @@ public sealed partial class MainWindow
         element.PointerExited += (_, _) => element.Translation = Vector3.Zero;
     }
 
+    // wąski pasek ikon; nazwy w dymkach
     private void BuildMenu()
     {
-        var logo = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(8, 6, 0, 8) };
-        logo.Children.Add(new Image { Width = 36, Height = 36, Source = new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "logo.png"))) });
-        logo.Children.Add(new TextBlock { Text = "Zyren Hub", FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        Menu.Children.Add(logo);
-        Group("PRZEGLĄD", "dashboard", "performance", "hardware", "statistics");
-        Group("GRANIE", "library", "booster", "overlay", "benchmark");
-        Group("SYSTEM", "diagnostics", "tools", "discord", "settings");
+        Menu.HorizontalAlignment = HorizontalAlignment.Center;
+        Menu.Spacing = 4;
+        Menu.Children.Add(new Image { Width = 40, Height = 40, Margin = new Thickness(0, 4, 0, 10), Source = new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "logo.png"))) });
+        Group("dashboard", "performance", "hardware", "statistics");
+        Group("library", "booster", "overlay", "benchmark");
+        Group("diagnostics", "tools", "discord", "settings");
     }
 
-    private void Group(string title, params string[] ids)
+    private void Group(params string[] ids)
     {
-        Menu.Children.Add(new TextBlock { Text = title, FontSize = 11, CharacterSpacing = 120, Opacity = 0.5, Margin = new Thickness(12, 14, 0, 4) });
+        Menu.Children.Add(new Shapes.Rectangle { Width = 24, Height = 1, Fill = Brush(50, 185, 164, 255), Margin = new Thickness(0, 6, 0, 6) });
         foreach (var id in ids)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-            row.Children.Add(Icon(id));
-            row.Children.Add(new TextBlock { Text = ModuleCatalog.Find(id).Title });
             var button = new Button
             {
-                Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-                Background = Brush(0, 0, 0, 0), BorderBrush = Brush(0, 0, 0, 0), MinHeight = 40
+                Content = Icon(id), Width = 46, Height = 46, Padding = new Thickness(0), CornerRadius = new CornerRadius(15),
+                Background = Brush(0, 0, 0, 0), BorderBrush = Brush(0, 0, 0, 0)
             };
+            ToolTipService.SetToolTip(button, ModuleCatalog.Find(id).Title);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, ModuleCatalog.Find(id).Title);
             button.Click += (_, _) => Navigate(id);
-            Lift(button, 4, 0);
+            Lift(button, 0, -2);
             _menu[id] = button;
             Menu.Children.Add(button);
         }

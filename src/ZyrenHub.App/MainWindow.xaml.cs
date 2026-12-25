@@ -45,8 +45,9 @@ public sealed partial class MainWindow : Window
 
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
         BuildMenu();
+        BoostButton.Click += (_, _) => Navigate("booster");
         // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran
-        Root.SizeChanged += (_, e) => PagePanel.Width = Math.Clamp(e.NewSize.Width - 232, 320, 1280);
+        Root.SizeChanged += (_, e) => PagePanel.Width = Math.Clamp(e.NewSize.Width - 88, 320, 1280);
         Root.Loaded += async (_, _) => { Drift.Begin(); await CheckUpdateAsync(false); };
 
         var last = "dashboard";
@@ -109,6 +110,8 @@ public sealed partial class MainWindow : Window
         try
         {
             var sensors = await Task.Run(_monitor.Read);
+            double? Ram(string n) => sensors.FirstOrDefault(x => x.Kind == DeviceKind.Memory && !x.Device.Contains("Virtual") && x.Name == n)?.Value;
+            (_ramUsed, _ramFree) = (Ram("Memory Used"), Ram("Memory Available"));
             _cpuName = sensors.FirstOrDefault(x => x.Kind == DeviceKind.Cpu)?.Device;
             if (_page == "dashboard") ShowDashboard(Snapshot.From(sensors));
             else if (_page == "hardware") ShowHardware(sensors);

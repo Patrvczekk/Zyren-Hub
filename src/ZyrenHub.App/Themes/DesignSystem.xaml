@@ -37,6 +37,12 @@
     <Setter Property="FontSize" Value="32"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
+  <Style TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="MaxWidth" Value="520"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="MinWidth" Value="320"/>
+  </Style>
   <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
     <Setter Property="CornerRadius" Value="18"/>
     <Setter Property="Padding" Value="18,8"/>

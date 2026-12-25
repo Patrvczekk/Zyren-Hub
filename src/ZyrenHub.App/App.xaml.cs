@@ -43,6 +43,9 @@ public partial class App : Application
         catch (Exception ex) { Log.Warning(ex, "Nie ustawiono koloru akcentu"); }
     }
 
+    // zwalnia blokadę jednej kopii przed ponownym uruchomieniem
+    public void ReleaseSingle() => _single?.Dispose();
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _single = new Mutex(true, @"Local\ZyrenHub.Single", out var first);

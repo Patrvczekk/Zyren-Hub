@@ -29,6 +29,22 @@ public sealed partial class MainWindow
         ["settings"] = "M4,12 A8,8 0 1 0 20,12 A8,8 0 1 0 4,12 M9,12 A3,3 0 1 0 15,12 A3,3 0 1 0 9,12 M12,2 V4 M12,20 V22 M2,12 H4 M20,12 H22",
     };
 
+    private static readonly Dictionary<string, string> Subtitles = new()
+    {
+        ["dashboard"] = "Najważniejsze informacje o komputerze na żywo",
+        ["performance"] = "Pomiar FPS i płynności w grach",
+        ["library"] = "Wszystkie gry w jednym miejscu",
+        ["booster"] = "Przygotuj system przed rozgrywką",
+        ["benchmark"] = "Sprawdź, na co stać Twój komputer",
+        ["hardware"] = "Podzespoły i czujniki",
+        ["diagnostics"] = "Sprawdzanie stanu systemu",
+        ["overlay"] = "Statystyki widoczne podczas gry",
+        ["tools"] = "Przydatne narzędzia",
+        ["statistics"] = "Twój czas gry",
+        ["discord"] = "Status gry na Twoim profilu",
+        ["settings"] = "Dopasuj aplikację do siebie",
+    };
+
     private static SolidColorBrush Brush(byte a, byte r, byte g, byte b) => new(Windows.UI.Color.FromArgb(a, r, g, b));
     private static Windows.UI.Color AccentColor => (Windows.UI.Color)Application.Current.Resources["SystemAccentColor"];
 

@@ -28,7 +28,13 @@ public sealed partial class MainWindow
             try { await run(); }
             catch (Exception ex) { Log.Error(ex, "Akcja: {Text}", text); Set("fpserr", "Błąd", ex.Message); }
         };
-        Body.Children.Add(button);
+        // kolejne przyciski układamy w jednym rzędzie (do czterech)
+        if (Body.Children.LastOrDefault() is not StackPanel { Tag: "row" } row || row.Children.Count == 4)
+        {
+            row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Tag = "row" };
+            Body.Children.Add(row);
+        }
+        row.Children.Add(button);
         return button;
     }
 

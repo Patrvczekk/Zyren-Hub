@@ -45,6 +45,8 @@ public sealed partial class MainWindow : Window
 
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
         BuildMenu();
+        // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran
+        Root.SizeChanged += (_, e) => PagePanel.Width = Math.Clamp(e.NewSize.Width - 232, 320, 1280);
         Root.Loaded += async (_, _) => { Drift.Begin(); await CheckUpdateAsync(false); };
 
         var last = "dashboard";
@@ -59,6 +61,9 @@ public sealed partial class MainWindow : Window
         if (id == _page) return;
         var module = ModuleCatalog.Find(id);
         Highlight(id);
+        Subtitle.Text = Subtitles.GetValueOrDefault(id, "");
+        Scroller.ChangeView(null, 0, null, true);
+        PageIn.Begin();
         _page = id;
         _fps.Stop();
         Heading.Text = module.Title;
@@ -77,6 +82,7 @@ public sealed partial class MainWindow : Window
             if (id == "hardware")
             {
                 Set("board", "Płyta główna i BIOS", BoardInfo());
+                if (!IsAdmin()) AddButton("Uruchom jako administrator (temperatury)", RestartAsAdminAsync);
                 AddButton("Pokaż RAM, stan dysków i sterowniki", async () =>
                 {
                     var info = await Task.Run(() => (Ram: SystemInfo.Memory(), Disks: SystemInfo.Disks(), Drivers: SystemInfo.Drivers()));
@@ -114,17 +120,6 @@ public sealed partial class MainWindow : Window
             if (_values.TryGetValue("status", out var t)) t.Text = "Nie udało się odczytać czujników. Szczegóły są w logu.";
         }
         finally { _busy = false; }
-    }
-
-    private void ShowHardware(IReadOnlyList<RawSensor> sensors)
-    {
-        Set("status", "Stan", $"Wykryte urządzenia: {sensors.Select(s => s.DeviceId).Distinct().Count()}");
-        foreach (var device in sensors.GroupBy(s => s.DeviceId))
-        {
-            var lines = device.Where(s => s.Name != "").Select(s =>
-                $"{s.Name} ({s.Type}): {(s.Value is double v ? v.ToString("0.#") : "brak")}");
-            Set(device.Key, device.First().Device, string.Join("\n", lines));
-        }
     }
 
     private static string BoardInfo()

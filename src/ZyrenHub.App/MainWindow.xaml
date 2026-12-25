@@ -8,6 +8,12 @@
         <DoubleAnimation Storyboard.TargetName="GlowA" Storyboard.TargetProperty="X" To="-180" Duration="0:0:14"/>
         <DoubleAnimation Storyboard.TargetName="GlowB" Storyboard.TargetProperty="Y" To="-140" Duration="0:0:14"/>
       </Storyboard>
+      <Storyboard x:Name="PageIn">
+        <DoubleAnimation Storyboard.TargetName="PagePanel" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.22"/>
+        <DoubleAnimation Storyboard.TargetName="PageShift" Storyboard.TargetProperty="Y" From="14" To="0" Duration="0:0:0.22">
+          <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+        </DoubleAnimation>
+      </Storyboard>
     </Grid.Resources>
     <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/></Grid.RowDefinitions>
     <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -25,11 +31,14 @@
     <Border Grid.Row="1" Margin="12,0,0,12" Padding="10" Style="{StaticResource GlassCard}">
       <ScrollViewer VerticalScrollBarVisibility="Hidden"><StackPanel x:Name="Menu" Spacing="2"/></ScrollViewer>
     </Border>
-    <ScrollViewer Grid.Row="1" Grid.Column="1">
-      <StackPanel Padding="24,8,24,24" Spacing="20" MaxWidth="1280">
-        <TextBlock x:Name="Heading" Style="{StaticResource PageTitle}"/>
+    <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="PagePanel" Padding="24,8,24,24" Spacing="20" HorizontalAlignment="Left">
+        <StackPanel.RenderTransform><TranslateTransform x:Name="PageShift"/></StackPanel.RenderTransform>
+        <StackPanel Spacing="2">
+          <TextBlock x:Name="Heading" Style="{StaticResource PageTitle}"/>
+          <TextBlock x:Name="Subtitle" Opacity="0.6" TextWrapping="Wrap"/>
+        </StackPanel>
         <StackPanel x:Name="Body" Spacing="16">
-          <StackPanel.ChildrenTransitions><TransitionCollection><EntranceThemeTransition FromVerticalOffset="32" IsStaggeringEnabled="True"/></TransitionCollection></StackPanel.ChildrenTransitions>
         </StackPanel>
       </StackPanel>
     </ScrollViewer>

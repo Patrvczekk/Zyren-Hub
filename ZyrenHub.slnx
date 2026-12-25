@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="src/ZyrenHub.App/ZyrenHub.App.csproj"><Platform Project="x64" /></Project>
+  <Project Path="src/ZyrenHub.Core/ZyrenHub.Core.csproj" />
+  <Project Path="tests/ZyrenHub.Core.Tests/ZyrenHub.Core.Tests.csproj" />
+  <Project Path="src/ZyrenHub.Hardware/ZyrenHub.Hardware.csproj" />
+  <Project Path="src/ZyrenHub.Data/ZyrenHub.Data.csproj" />
+  <Project Path="src/ZyrenHub.Games/ZyrenHub.Games.csproj" />
+</Solution>

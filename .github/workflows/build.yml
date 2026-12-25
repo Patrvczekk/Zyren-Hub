@@ -1,5 +1,7 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
@@ -8,15 +10,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: '10.0.x' }
       - run: dotnet run --project tests/ZyrenHub.Core.Tests
-      - run: dotnet build src/ZyrenHub.App -c Release -p:Platform=x64 -p:SelfContained=true
+      - run: dotnet build src/ZyrenHub.App -c Release -p:Platform=x64 -p:SelfContained=true -p:Version=0.2.${{ github.run_number }} -p:UpdateRepo=${{ github.repository }}
       - uses: actions/upload-artifact@v4
         with:
           name: ZyrenHub-win-x64
           path: src/ZyrenHub.App/bin/x64/Release/net10.0-windows10.0.26100.0/win-x64/
           if-no-files-found: error
-      - run: choco install innosetup --version=6.3.3 -y
-      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\ZyrenHub.iss'
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.2.${{ github.run_number }} installer\ZyrenHub.iss'
       - uses: actions/upload-artifact@v4
         with:
           name: ZyrenHub-Setup
           path: dist/ZyrenHub-Setup.exe
+      - if: github.ref_name == github.event.repository.default_branch
+        run: gh release create v0.2.${{ github.run_number }} dist/ZyrenHub-Setup.exe --title "Zyren Hub 0.2.${{ github.run_number }}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

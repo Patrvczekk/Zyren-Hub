@@ -2,21 +2,36 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Window.SystemBackdrop><DesktopAcrylicBackdrop/></Window.SystemBackdrop>
-  <Grid>
+  <Grid x:Name="Root" Background="{ThemeResource AppBackgroundBrush}">
+    <Grid.Resources>
+      <Storyboard x:Name="Drift" RepeatBehavior="Forever" AutoReverse="True">
+        <DoubleAnimation Storyboard.TargetName="GlowA" Storyboard.TargetProperty="X" To="-180" Duration="0:0:14"/>
+        <DoubleAnimation Storyboard.TargetName="GlowB" Storyboard.TargetProperty="Y" To="-140" Duration="0:0:14"/>
+      </Storyboard>
+    </Grid.Resources>
     <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/></Grid.RowDefinitions>
-    <Grid x:Name="TitleBar" Padding="16,0">
-      <TextBlock Text="Zyren Hub" VerticalAlignment="Center"/>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Ellipse Grid.RowSpan="2" Grid.ColumnSpan="2" Width="800" Height="640" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-260,-200,0" IsHitTestVisible="False">
+      <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#556D3FD9" Offset="0"/><GradientStop Color="#006D3FD9" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      <Ellipse.RenderTransform><TranslateTransform x:Name="GlowA"/></Ellipse.RenderTransform>
+    </Ellipse>
+    <Ellipse Grid.RowSpan="2" Grid.ColumnSpan="2" Width="700" Height="600" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-240,0,0,-260" IsHitTestVisible="False">
+      <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#44402A9E" Offset="0"/><GradientStop Color="#00402A9E" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      <Ellipse.RenderTransform><TranslateTransform x:Name="GlowB"/></Ellipse.RenderTransform>
+    </Ellipse>
+    <Grid x:Name="TitleBar" Grid.ColumnSpan="2" Padding="16,0" Background="Transparent">
+      <TextBlock Text="Zyren Hub" VerticalAlignment="Center" Opacity="0.7"/>
     </Grid>
-    <NavigationView x:Name="Nav" Grid.Row="1" IsBackButtonVisible="Collapsed"
-        IsSettingsVisible="False" OpenPaneLength="232" SelectionChanged="OnSelectionChanged">
-      <ScrollViewer>
-        <StackPanel Padding="32" Spacing="24" MaxWidth="960">
-          <TextBlock x:Name="Heading" Style="{StaticResource PageTitle}"/>
-          <StackPanel x:Name="Body" Spacing="16">
-            <StackPanel.ChildrenTransitions><TransitionCollection><EntranceThemeTransition/></TransitionCollection></StackPanel.ChildrenTransitions>
-          </StackPanel>
+    <Border Grid.Row="1" Margin="12,0,0,12" Padding="10" Style="{StaticResource GlassCard}">
+      <ScrollViewer VerticalScrollBarVisibility="Hidden"><StackPanel x:Name="Menu" Spacing="2"/></ScrollViewer>
+    </Border>
+    <ScrollViewer Grid.Row="1" Grid.Column="1">
+      <StackPanel Padding="24,8,24,24" Spacing="20" MaxWidth="1280">
+        <TextBlock x:Name="Heading" Style="{StaticResource PageTitle}"/>
+        <StackPanel x:Name="Body" Spacing="16">
+          <StackPanel.ChildrenTransitions><TransitionCollection><EntranceThemeTransition FromVerticalOffset="32" IsStaggeringEnabled="True"/></TransitionCollection></StackPanel.ChildrenTransitions>
         </StackPanel>
-      </ScrollViewer>
-    </NavigationView>
+      </StackPanel>
+    </ScrollViewer>
   </Grid>
 </Window>

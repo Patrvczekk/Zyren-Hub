@@ -11,6 +11,7 @@
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
@@ -20,5 +21,13 @@
     <ProjectReference Include="../ZyrenHub.Games/ZyrenHub.Games.csproj" />
     <ProjectReference Include="../ZyrenHub.Hardware/ZyrenHub.Hardware.csproj" />
     <ProjectReference Include="../ZyrenHub.Core/ZyrenHub.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Remove="Assets\**" />
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>UpdateRepo</_Parameter1>
+      <_Parameter2>$(UpdateRepo)</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 </Project>

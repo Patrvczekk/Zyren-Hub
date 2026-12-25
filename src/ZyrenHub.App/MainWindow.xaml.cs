@@ -43,20 +43,22 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => tray.Dispose();
         StartTracking();
 
-        foreach (var m in ModuleCatalog.All)
-            Nav.MenuItems.Add(new NavigationViewItem { Content = m.Title, Tag = m.Id, Icon = new FontIcon { Glyph = m.Glyph } });
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
+        BuildMenu();
+        Root.Loaded += async (_, _) => { Drift.Begin(); await CheckUpdateAsync(false); };
 
         var last = "dashboard";
         try { _settings = _store.Load(); last = _settings.LastModule; _timer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.RefreshSeconds, 1, 30)); }
         catch (Exception ex) { Log.Warning(ex, "Nie wczytano ustawień"); }
         var id = ModuleCatalog.Find(last).Id;
-        Nav.SelectedItem = Nav.MenuItems.Cast<NavigationViewItem>().First(i => (string)i.Tag == id);
+        Navigate(id);
     }
 
-    private async void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void Navigate(string id)
     {
-        if (args.SelectedItem is not NavigationViewItem { Tag: string id }) return;
+        if (id == _page) return;
         var module = ModuleCatalog.Find(id);
+        Highlight(id);
         _page = id;
         _fps.Stop();
         Heading.Text = module.Title;
@@ -101,6 +103,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var sensors = await Task.Run(_monitor.Read);
+            _cpuName = sensors.FirstOrDefault(x => x.Kind == DeviceKind.Cpu)?.Device;
             if (_page == "dashboard") ShowDashboard(Snapshot.From(sensors));
             else if (_page == "hardware") ShowHardware(sensors);
         }

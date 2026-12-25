@@ -23,7 +23,7 @@ internal sealed class TrayIcon : IDisposable
     private Data Info() => new()
     {
         Size = Marshal.SizeOf<Data>(), Window = _window, Id = 1,
-        Flags = 1 | 2 | 4, CallbackMessage = Callback, Icon = LoadIcon(0, 32512),
+        Flags = 1 | 2 | 4, CallbackMessage = Callback, Icon = LoadIcon(GetModuleHandle(null), 32512),
         Tip = "Zyren Hub", Info = "", InfoTitle = ""
     };
 
@@ -87,6 +87,7 @@ internal sealed class TrayIcon : IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
     private delegate nint SubclassProc(nint window, uint message, nint w, nint l, nuint id, nuint refData);
 
+    [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandle(string? name);
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint window, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(nint window, int id);
     [DllImport("shell32.dll", EntryPoint = "Shell_NotifyIconW")] private static extern bool Shell_NotifyIcon(uint action, ref Data data);

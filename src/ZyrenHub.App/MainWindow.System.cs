@@ -75,18 +75,8 @@ public sealed partial class MainWindow
             }));
 
         var version = typeof(App).Assembly.GetName().Version!;
-        var repo = new TextBox { Header = $"Wersja {version.ToString(3)}. Publiczne repozytorium z wydaniami (użytkownik/nazwa)", Text = _settings.UpdateRepo };
-        Body.Children.Add(repo);
-        AddButton("Sprawdź aktualizacje", async () =>
-        {
-            var name = repo.Text.Trim();
-            if (!Updates.ValidRepo(name)) { Set("upd", "Aktualizacje", "Wpisz repozytorium w formie użytkownik/nazwa."); return; }
-            Save(_settings with { UpdateRepo = name });
-            var tag = await Updates.LatestAsync(name);
-            var newer = tag is not null && Updates.IsNewer(tag, new Version(version.ToString(3)));
-            Set("upd", "Aktualizacje", tag is null ? "Brak publicznych wydań."
-                : newer ? $"Jest nowsza wersja: {tag}\nhttps://github.com/{name}/releases/latest" : "Masz najnowszą wersję.");
-        });
+        Set("upd", "Aktualizacje", $"Wersja {version.ToString(3)}. Aplikacja sprawdza nowe wydania przy starcie.");
+        AddButton("Sprawdź aktualizacje", () => CheckUpdateAsync(true));
 
         var confirmed = false;
         Button delete = null!;

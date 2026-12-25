@@ -3,14 +3,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Default">
-      <SolidColorBrush x:Key="GlassFillBrush" Color="#14FFFFFF"/>
+      <LinearGradientBrush x:Key="GlassFillBrush" StartPoint="0,0" EndPoint="0.4,1"><GradientStop Color="#22FFFFFF" Offset="0"/><GradientStop Color="#0CFFFFFF" Offset="0.5"/><GradientStop Color="#10B9A4FF" Offset="1"/></LinearGradientBrush>
+      <SolidColorBrush x:Key="AppBackgroundBrush" Color="#D90B0912"/>
       <SolidColorBrush x:Key="TextMutedBrush" Color="#A9A6B3"/>
       <LinearGradientBrush x:Key="GlassEdgeBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#40FFFFFF" Offset="0"/><GradientStop Color="#0FFFFFFF" Offset="1"/>
+        <GradientStop Color="#66FFFFFF" Offset="0"/><GradientStop Color="#12FFFFFF" Offset="0.45"/><GradientStop Color="#33B9A4FF" Offset="1"/>
       </LinearGradientBrush>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Light">
       <SolidColorBrush x:Key="GlassFillBrush" Color="#B3FFFFFF"/>
+      <SolidColorBrush x:Key="AppBackgroundBrush" Color="#CCF2EFFA"/>
       <SolidColorBrush x:Key="TextMutedBrush" Color="#5E5A68"/>
       <LinearGradientBrush x:Key="GlassEdgeBrush" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#33000000" Offset="0"/><GradientStop Color="#14000000" Offset="1"/>
@@ -22,16 +24,21 @@
   <Color x:Key="SystemAccentColorLight2">#BBA6FA</Color>
   <Color x:Key="SystemAccentColorDark1">#7F5FE0</Color>
 
+
   <Style x:Key="GlassCard" TargetType="Border">
     <Setter Property="Background" Value="{ThemeResource GlassFillBrush}"/>
     <Setter Property="BorderBrush" Value="{ThemeResource GlassEdgeBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="16"/>
+    <Setter Property="CornerRadius" Value="22"/>
     <Setter Property="Padding" Value="24"/>
   </Style>
   <Style x:Key="PageTitle" TargetType="TextBlock">
     <Setter Property="FontFamily" Value="Segoe UI Variable Display"/>
     <Setter Property="FontSize" Value="32"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+    <Setter Property="CornerRadius" Value="18"/>
+    <Setter Property="Padding" Value="18,8"/>
   </Style>
 </ResourceDictionary>

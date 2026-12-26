@@ -9,10 +9,15 @@ public sealed partial class MainWindow
 {
     private string? _profileGame;
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern uint GetOEMCP();
+
     private static async Task<string> PowerCfgAsync(params string[] args)
     {
         var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "powercfg.exe"))
         { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        // powercfg pisze w stronie kodowej konsoli, stąd polskie znaki
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        info.StandardOutputEncoding = System.Text.Encoding.GetEncoding((int)GetOEMCP());
         foreach (var a in args) info.ArgumentList.Add(a);
         using var process = Process.Start(info)!;
         var output = await process.StandardOutput.ReadToEndAsync();
@@ -30,6 +35,8 @@ public sealed partial class MainWindow
             var plans = PowerPlans.Parse(await PowerCfgAsync("/list"));
             var active = await ActivePlanAsync();
             if (_page != "booster" || _boostTab != 3 || plans.Count == 0) return;
+            // plany o tej samej nazwie pokazujemy raz, z pierwszeństwem dla aktywnego
+            plans = plans.GroupBy(p => p.Name).Select(g => g.FirstOrDefault(p => p.Id == active) ?? g.First()).ToList();
             Row(Section("ZASILANIE"), "Plan", Segmented(plans.Select(p => p.Name).ToList(), plans.FindIndex(p => p.Id == active), async i =>
             {
                 try { await PowerCfgAsync("/setactive", plans[i].Id); }

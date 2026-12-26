@@ -29,7 +29,7 @@
         <Image Source="ms-appx:///Assets/logo.png" Width="24" Height="24"/>
         <TextBlock Text="ZYREN HUB" FontFamily="Bahnschrift" CharacterSpacing="240" FontSize="13" VerticalAlignment="Center"/>
       </StackPanel>
-      <Border Width="72" Height="5" CornerRadius="3" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#55B9A4FF"/>
+      <Border Width="72" Height="5" CornerRadius="3" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="150,0,0,0" Background="#55B9A4FF"/>
       <Rectangle Height="1" VerticalAlignment="Bottom" Fill="#22B9A4FF"/>
     </Grid>
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">

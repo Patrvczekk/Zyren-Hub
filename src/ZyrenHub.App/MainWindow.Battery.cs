@@ -1,8 +1,11 @@
+using System.Net.WebSockets;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
+using Microsoft.Win32;
 using Serilog;
 using Windows.Devices.Enumeration;
 
@@ -20,6 +23,9 @@ public sealed partial class MainWindow
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindowEx(nint parent, nint after, string name, string? title);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Area area);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] private static extern nint SetParent(nint child, nint parent);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetStyle(nint window, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern nint SetStyle(nint window, int index, nint value);
 
     private async void StartBatteryWidget()
     {
@@ -30,43 +36,105 @@ public sealed partial class MainWindow
 
     private async Task UpdateBatteriesAsync()
     {
+        var found = new List<(string Id, string Name, int Percent)>();
         try
         {
+            // Bluetooth i inne urządzenia, które podają baterię samemu Windows
             var devices = await DeviceInformation.FindAllAsync("", [BatteryProperty], DeviceInformationKind.Device);
-            var list = new List<(string, int, string)>();
             foreach (var device in devices)
-            {
-                if (!device.Properties.TryGetValue(BatteryProperty, out var raw) || raw is not byte percent || percent > 100) continue;
-                if (!_batteryStart.TryGetValue(device.Id, out var start) || percent > start.Percent)
-                    _batteryStart[device.Id] = start = (DateTime.UtcNow, percent);
-                // czas szacowany z tempa rozładowania od pierwszego odczytu
-                var left = "liczę czas…";
-                if (start.Percent - percent >= 2)
-                {
-                    var hours = (DateTime.UtcNow - start.Time).TotalHours / (start.Percent - percent) * percent;
-                    left = $"ok. {(int)hours} h {(int)(hours * 60 % 60)} min";
-                }
-                list.Add((device.Name, percent, left));
-            }
-            _batteries = list.DistinctBy(d => d.Item1).ToList();
-            DrawWidget();
+                if (device.Properties.TryGetValue(BatteryProperty, out var raw) && raw is byte percent && percent <= 100)
+                    found.Add((device.Id, device.Name, percent));
         }
         catch (Exception ex) { Log.Warning(ex, "Baterie urządzeń"); }
+        try { found.AddRange(await LogitechBatteriesAsync()); }
+        catch (Exception ex) { Log.Debug(ex, "G HUB niedostępny"); }
+
+        var list = new List<(string, int, string)>();
+        foreach (var (id, name, percent) in found.DistinctBy(d => d.Name))
+        {
+            if (!_batteryStart.TryGetValue(id, out var start) || percent > start.Percent)
+                _batteryStart[id] = start = (DateTime.UtcNow, percent);
+            // czas szacowany z tempa rozładowania od pierwszego odczytu
+            var left = "liczę czas…";
+            if (start.Percent - percent >= 2)
+            {
+                var hours = (DateTime.UtcNow - start.Time).TotalHours / (start.Percent - percent) * percent;
+                left = $"ok. {(int)hours} h {(int)(hours * 60 % 60)} min";
+            }
+            list.Add((name, percent, left));
+        }
+        _batteries = list;
+        try { DrawWidget(); }
+        catch (Exception ex) { Log.Warning(ex, "Widżet baterii"); }
     }
 
+    // myszy, klawiatury i słuchawki Logitech z odbiornikiem USB: lokalne (nieoficjalne) API G HUB
+    private static async Task<List<(string, string, int)>> LogitechBatteriesAsync()
+    {
+        var result = new List<(string, string, int)>();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var socket = new ClientWebSocket();
+        socket.Options.AddSubProtocol("json");
+        socket.Options.SetRequestHeader("Origin", "file://");
+        await socket.ConnectAsync(new Uri("ws://localhost:9010"), limit.Token);
+
+        async Task<JsonElement?> Ask(string path)
+        {
+            var request = JsonSerializer.Serialize(new { msgId = "", verb = "GET", path });
+            await socket.SendAsync(Encoding.UTF8.GetBytes(request), WebSocketMessageType.Text, true, limit.Token);
+            var buffer = new byte[16384];
+            // G HUB wysyła też własne komunikaty, więc czekamy na odpowiedź z naszą ścieżką
+            for (var attempt = 0; attempt < 20; attempt++)
+            {
+                using var message = new MemoryStream();
+                WebSocketReceiveResult part;
+                do
+                {
+                    part = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), limit.Token);
+                    message.Write(buffer, 0, part.Count);
+                } while (!part.EndOfMessage);
+                using var doc = JsonDocument.Parse(message.ToArray());
+                if (!doc.RootElement.TryGetProperty("path", out var answer) || answer.GetString() != path) continue;
+                return doc.RootElement.TryGetProperty("payload", out var payload) ? payload.Clone() : null;
+            }
+            return null;
+        }
+
+        if (await Ask("/devices/list") is not { } list || !list.TryGetProperty("deviceInfos", out var devices)) return result;
+        foreach (var device in devices.EnumerateArray())
+        {
+            var id = device.GetProperty("id").GetString()!;
+            if (await Ask($"/battery/{id}/state") is { } state && state.TryGetProperty("percentage", out var percent))
+                result.Add((id, device.TryGetProperty("extendedDisplayName", out var name) ? name.GetString() ?? id : id, (int)percent.GetDouble()));
+        }
+        return result;
+    }
+
+    private void CloseWidget()
+    {
+        if (_widget is null) return;
+        SetParent(WinRT.Interop.WindowNative.GetWindowHandle(_widget), 0);
+        _widget.Close();
+        _widget = null;
+    }
+
+    // widżet jest osadzony w samym pasku zadań, tam gdzie Windows pokazuje pogodę
     private void DrawWidget()
     {
-        if (!_settings.BatteryWidget || _batteries.Count == 0) { _widget?.Close(); _widget = null; return; }
+        if (!_settings.BatteryWidget || _batteries.Count == 0) { CloseWidget(); return; }
+        var taskbar = FindWindowEx(0, 0, "Shell_TrayWnd", null);
+        if (taskbar == 0 || !GetWindowRect(taskbar, out var bar)) return;
+        var created = _widget is null;
         if (_widget is null)
         {
-            _widget = new Window { SystemBackdrop = new DesktopAcrylicBackdrop() };
+            _widget = new Window();
             var presenter = OverlappedPresenter.CreateForContextMenu();
-            presenter.IsAlwaysOnTop = true;
             _widget.AppWindow.SetPresenter(presenter);
             _widget.AppWindow.IsShownInSwitchers = false;
         }
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Padding = new Thickness(12, 0, 12, 0), RequestedTheme = ElementTheme.Dark, Background = Brush(220, 14, 11, 22) };
-        foreach (var device in _batteries.Take(3))
+
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Padding = new Thickness(10, 0, 10, 0), RequestedTheme = ElementTheme.Dark, Background = Brush(255, 30, 26, 42) };
+        foreach (var device in _batteries.Take(2))
         {
             var item = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 130 };
             var name = Label($"{device.Percent} %  {device.Name}", 12);
@@ -80,18 +148,22 @@ public sealed partial class MainWindow
         _widget.Content = row;
 
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(_widget);
-        var scale = GetDpiForWindow(handle) / 96.0;
-        var count = Math.Min(_batteries.Count, 3);
-        int width = (int)((count * 146 + 12) * scale), height = (int)(40 * scale);
-        var screen = DisplayArea.Primary;
-        var x = screen.OuterBounds.X + screen.OuterBounds.Width - width - (int)(360 * scale);
-        var y = screen.OuterBounds.Y + screen.OuterBounds.Height - height - (int)(4 * scale);
-        // tuż po lewej od zasobnika, jeśli uda się go znaleźć
-        var notify = FindWindowEx(FindWindow("Shell_TrayWnd"), 0, "TrayNotifyWnd", null);
-        if (notify != 0 && GetWindowRect(notify, out var tray)) (x, y) = (tray.Left - width - 8, tray.Top + (tray.Bottom - tray.Top - height) / 2);
+        var scale = GetDpiForWindow(taskbar) / 96.0;
+        var count = Math.Min(_batteries.Count, 2);
+        int width = (int)((count * 144 + 8) * scale), height = (int)(40 * scale);
+        using var explorer = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
+        // obok pogody, a przy ikonach wyrównanych do lewej obok zasobnika
+        var x = (int)((explorer?.GetValue("TaskbarDa") is 0 ? 8 : 180) * scale);
+        if (explorer?.GetValue("TaskbarAl") is 0
+            && FindWindowEx(taskbar, 0, "TrayNotifyWnd", null) is var notify && notify != 0 && GetWindowRect(notify, out var tray))
+            x = tray.Left - bar.Left - width - 8;
+        if (created)
+        {
+            const long popup = 0x80000000, child = 0x40000000;
+            SetStyle(handle, -16, (nint)(((long)GetStyle(handle, -16) & ~popup) | child));
+            SetParent(handle, taskbar);
+        }
         _widget.AppWindow.Show(false);
-        SetWindowPos(handle, -1, x, y, width, height, 0x10);
+        SetWindowPos(handle, 0, x, (bar.Bottom - bar.Top - height) / 2, width, height, 0x10 | 0x40);
     }
-
-    private static nint FindWindow(string name) => FindWindowEx(0, 0, name, null);
 }

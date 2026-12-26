@@ -28,7 +28,7 @@ public sealed partial class MainWindow
         back.Click += (_, _) => Navigate("library");
         Body.Children.Add(back);
 
-        var hero = new Grid { Height = 380, CornerRadius = new CornerRadius(24), Background = Brush(70, 109, 63, 217) };
+        var hero = new Grid { Height = 380, MaxWidth = 1400, CornerRadius = new CornerRadius(24), Background = Brush(70, 109, 63, 217) };
         Body.Children.Add(hero);
 
         var sessions = _db.Sessions().Where(s => s.GameId == game.Id).ToList();
@@ -68,7 +68,20 @@ public sealed partial class MainWindow
             var appId = game.Id.StartsWith("steam:") ? game.Id["steam:".Length..] : game.Name == "FiveM" ? "271590" : await SteamIdAsync(game.Name);
             if (appId is null) { text.Text = "Brak opisu dla tej gry."; return; }
             if (await SteamArtAsync(appId, "library_hero_2x", "library_hero", "header") is { } art)
-                hero.Children.Add(new Image { Stretch = Stretch.UniformToFill, Source = new BitmapImage(new Uri(art)) });
+                {
+                // wysokość liczona z proporcji grafiki, więc nic nie jest przycinane
+                var source = new BitmapImage();
+                var image = new Image { Stretch = Stretch.Uniform, Source = source };
+                void Fit()
+                {
+                    if (source.PixelWidth > 0 && hero.ActualWidth > 0)
+                        hero.Height = Math.Min(520, hero.ActualWidth * source.PixelHeight / source.PixelWidth);
+                }
+                image.ImageOpened += (_, _) => Fit();
+                hero.SizeChanged += (_, e) => { if (e.NewSize.Width != e.PreviousSize.Width) Fit(); };
+                source.UriSource = new Uri(art);
+                hero.Children.Add(image);
+            }
             using var doc = JsonDocument.Parse(await CoverHttp.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={appId}&l=polish&cc=PL"));
             var entry = doc.RootElement.GetProperty(appId);
             if (!entry.GetProperty("success").GetBoolean()) { text.Text = "Brak opisu dla tej gry."; return; }

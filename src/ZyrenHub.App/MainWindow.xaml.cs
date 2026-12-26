@@ -52,7 +52,7 @@ public sealed partial class MainWindow : Window
         MinButton.Click += (_, _) => chrome.Minimize();
         MaxButton.Click += (_, _) => { if (chrome.State == OverlappedPresenterState.Maximized) chrome.Restore(); else chrome.Maximize(); };
         CloseButton.Click += (_, _) => { if (_settings.MinimizeOnClose && _tray?.Added == true) AppWindow.Hide(); else Close(); };
-        Closed += (_, _) => { _widgetTimer.Stop(); _widget?.Close(); _trayMenu?.Close(); };
+        Closed += (_, _) => { _widgetTimer.Stop(); CloseWidget(); _trayMenu?.Close(); };
         // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran
         Root.SizeChanged += (_, e) => PagePanel.Width = Math.Max(e.NewSize.Width, 320);
         Root.Loaded += async (_, _) => { if (_settings.Animations) Drift.Begin();

@@ -55,14 +55,40 @@ public sealed partial class MainWindow
 
             using (var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS"))
             {
-                string V(string n) => key?.GetValue(n) as string ?? "brak";
+                string V(string n) => key?.GetValue(n) as string ?? "";
                 var maker = V("BaseBoardManufacturer");
-                var model = V("BaseBoardProduct").Split('(')[0].Trim();
-                var url = maker.Contains("Micro-Star")
-                    ? $"https://www.msi.com/Motherboard/{model.Replace(' ', '-')}/support"
-                    : $"https://www.google.com/search?q={Uri.EscapeDataString($"{maker} {model} support BIOS drivers")}";
-                Row(board, $"{model}  ·  BIOS {V("BIOSVersion")} z {V("BIOSReleaseDate")}", Action("BIOS i sterowniki", _ => { OpenAsUser(url); return Task.CompletedTask; }));
+                var system = V("SystemManufacturer");
+                // gotowe komputery i laptopy szukamy po modelu zestawu, składaki po płycie
+                var prebuilt = new[] { "Dell", "HP", "Hewlett", "LENOVO", "Acer" }.Any(x => system.Contains(x, StringComparison.OrdinalIgnoreCase));
+                var vendor = prebuilt ? system : maker;
+                var model = V(prebuilt ? "SystemProductName" : "BaseBoardProduct").Split('(')[0].Trim();
+                var query = Uri.EscapeDataString(model);
+                bool Is(string x) => vendor.Contains(x, StringComparison.OrdinalIgnoreCase);
+                var url = Is("Micro-Star") ? $"https://www.msi.com/Motherboard/{model.Replace(' ', '-')}/support"
+                    : Is("ASUS") ? $"https://www.asus.com/searchresult?searchType=support&searchKey={query}"
+                    : Is("Gigabyte") ? $"https://www.gigabyte.com/Search?kw={query}"
+                    : Is("Dell") ? "https://www.dell.com/support/home"
+                    : Is("HP") || Is("Hewlett") ? "https://support.hp.com/drivers"
+                    : Is("LENOVO") ? "https://pcsupport.lenovo.com"
+                    : $"https://www.google.com/search?q={Uri.EscapeDataString($"{vendor} {model} support BIOS drivers")}";
+                Row(board, $"{vendor} {model}  ·  BIOS {V("BIOSVersion")} z {V("BIOSReleaseDate")}", Action("BIOS i sterowniki", _ => { OpenAsUser(url); return Task.CompletedTask; }));
             }
+            foreach (var cpu in await Wmi("SELECT Name, Manufacturer FROM Win32_Processor", o => (Name: $"{o["Name"]}", Maker: $"{o["Manufacturer"]}")))
+            {
+                var url = cpu.Maker.Contains("AMD") ? "https://www.amd.com/en/support/download/drivers.html" : "https://www.intel.com/content/www/us/en/support/detect.html";
+                Row(board, $"Chipset dla {cpu.Name.Trim()}", Action("Strona producenta", _ => { OpenAsUser(url); return Task.CompletedTask; }));
+            }
+
+            var others = Section("SIEĆ, DŹWIĘK I BLUETOOTH");
+            var installed = await Wmi("SELECT DeviceName, DriverVersion, HardWareID, DriverProviderName FROM Win32_PnPSignedDriver WHERE DeviceClass='NET' OR DeviceClass='MEDIA' OR DeviceClass='BLUETOOTH'",
+                o => (Name: $"{o["DeviceName"]}", Version: $"{o["DriverVersion"]}", Id: $"{o["HardWareID"]}", Provider: $"{o["DriverProviderName"]}"));
+            // sterowniki wbudowane w Windows pomijamy, aktualizują się z systemem
+            foreach (var device in installed.Where(d => d.Provider != "Microsoft" && d.Name != "" && (d.Id.StartsWith("PCI\\") || d.Id.StartsWith("USB\\") || d.Id.StartsWith("HDAUDIO\\"))).DistinctBy(d => d.Name))
+                Row(others, $"{device.Name}  ·  {device.Version}", Action("Nowsze wersje", _ =>
+                {
+                    OpenAsUser($"https://www.catalog.update.microsoft.com/Search.aspx?q={Uri.EscapeDataString(device.Id.Split("&SUBSYS")[0].Split("&REV")[0])}");
+                    return Task.CompletedTask;
+                }));
 
             foreach (var (name, version) in await Wmi("SELECT Name, DriverVersion FROM Win32_VideoController", o => ($"{o["Name"]}", $"{o["DriverVersion"]}")))
                 await AddGpuAsync(graphics, name, version);
@@ -128,7 +154,7 @@ public sealed partial class MainWindow
             var list = XDocument.Parse(await CoverHttp.GetStringAsync("https://www.nvidia.com/Download/API/lookupValueSearch.aspx?TypeID=3"));
             var model = name.Replace("NVIDIA ", "");
             var card = list.Descendants("LookupValue").First(x => string.Equals((string?)x.Element("Name"), model, StringComparison.OrdinalIgnoreCase));
-            var query = $"https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php?func=DriverManualLookup&psid={(string?)card.Attribute("ParentID")}&pfid={(string?)card.Element("Value")}&osID=135&languageCode=1045&isWHQL=1&dch=1&upCRD=0&sort1=0&numberOfResults=1";
+            var query = $"https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php?func=DriverManualLookup&psid={(string?)card.Attribute("ParentID")}&pfid={(string?)card.Element("Value")}&osID={(Environment.OSVersion.Version.Build >= 22000 ? 135 : 57)}&languageCode=1045&isWHQL=1&dch=1&upCRD=0&sort1=0&numberOfResults=1";
             using var doc = JsonDocument.Parse(await CoverHttp.GetStringAsync(query));
             var info = doc.RootElement.GetProperty("IDS")[0].GetProperty("downloadInfo");
             var latest = info.GetProperty("Version").GetString()!;

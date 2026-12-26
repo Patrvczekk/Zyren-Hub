@@ -48,7 +48,7 @@ public sealed partial class MainWindow
             Add(sensors, "Temperatury w °F", _settings.Fahrenheit, on => Save(_settings with { Fahrenheit = on }));
             Add(Section("BATERIE URZĄDZEŃ"), "Widżet baterii", _settings.BatteryWidget, on => { Save(_settings with { BatteryWidget = on }); _ = UpdateBatteriesAsync(); });
             var found = Section("WYKRYTE URZĄDZENIA");
-            if (_batteries.Count == 0) Row(found, "Żadne urządzenie nie podaje teraz stanu baterii", Label(""));
+            if (_batteries.Count == 0) Row(found, "Brak urządzeń (myszy Logitech wymagają włączonego G HUB)", Label(""));
             foreach (var device in _batteries) Row(found, device.Name, Label($"{device.Percent} %"));
             Add(Section("ALERTY"), "Powiadomienia o wysokiej temperaturze", _settings.Notifications, on => Save(_settings with { Notifications = on }));
         }

@@ -20,93 +20,8 @@ public sealed partial class MainWindow
         catch (Exception ex) { Log.Warning(ex, "Nie zapisano ustawień"); }
     }
 
-    private void Toggle(string title, bool value, Action<bool> changed)
-    {
-        var toggle = new ToggleSwitch { Header = title, IsOn = value, OnContent = "Włączone", OffContent = "Wyłączone" };
-        toggle.Toggled += (_, _) =>
-        {
-            try { changed(toggle.IsOn); }
-            catch (Exception ex) { Log.Error(ex, "Nie zmieniono: {Title}", title); Set("err", "Błąd", "Nie udało się zapisać zmiany."); }
-        };
-        Body.Children.Add(toggle);
-    }
 
-    private void ShowSettings()
-    {
-        using var run = Registry.CurrentUser.OpenSubKey(RunKey);
-        Toggle("Uruchamiaj razem z Windows", run?.GetValue("ZyrenHub") is not null, on =>
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (on) key.SetValue("ZyrenHub", $"\"{Environment.ProcessPath}\"");
-            else key.DeleteValue("ZyrenHub", false);
-        });
-        Toggle("Zamknięcie okna chowa aplikację do zasobnika", _settings.MinimizeOnClose, on => Save(_settings with { MinimizeOnClose = on }));
 
-        Toggle("Temperatury w °F (Pulpit)", _settings.Fahrenheit, on => Save(_settings with { Fahrenheit = on }));
-
-        Toggle("Jasny motyw (po ponownym uruchomieniu)", _settings.LightTheme, on => Save(_settings with { LightTheme = on }));
-        Toggle("Powiadomienia o wysokiej temperaturze", _settings.Notifications, on => Save(_settings with { Notifications = on }));
-        Set("hotkey", "Skrót klawiszowy", "Ctrl+Shift+O włącza i wyłącza nakładkę.");
-
-        var refresh = new Slider { Header = "Odświeżanie czujników (sekundy)", Minimum = 1, Maximum = 10, Value = _settings.RefreshSeconds };
-        refresh.ValueChanged += (_, e) =>
-        {
-            Save(_settings with { RefreshSeconds = (int)e.NewValue });
-            _timer.Interval = TimeSpan.FromSeconds((int)e.NewValue);
-        };
-        Body.Children.Add(refresh);
-
-        var accent = new ComboBox
-        {
-            Header = "Kolor akcentu (zadziała po ponownym uruchomieniu)",
-            ItemsSource = Personalization.Accents.Select(a => a.Name).ToList(),
-            SelectedItem = Personalization.Find(_settings.Accent).Name
-        };
-        accent.SelectionChanged += (_, _) =>
-        {
-            if (accent.SelectedItem is string name) Save(_settings with { Accent = name });
-        };
-        Body.Children.Add(accent);
-
-        foreach (var (key, title) in new[] { ("cpu", "Procesor"), ("gpu", "Karta graficzna"), ("ram", "RAM"), ("vram", "VRAM") })
-            Toggle($"Kafelek na Pulpicie: {title}", !_settings.HiddenTiles.Contains(key), on => Save(_settings with
-            {
-                HiddenTiles = on ? _settings.HiddenTiles.Where(t => t != key).ToArray() : _settings.HiddenTiles.Append(key).ToArray()
-            }));
-
-        var version = typeof(App).Assembly.GetName().Version!;
-        Set("upd", "Aktualizacje", $"Wersja {version.ToString(3)}. Aplikacja sprawdza nowe wydania przy starcie.");
-        AddButton("Sprawdź aktualizacje", () => CheckUpdateAsync(true));
-
-        var confirmed = false;
-        Button delete = null!;
-        delete = AddButton("Usuń historię gier i benchmarków", () =>
-        {
-            if (!confirmed) { confirmed = true; delete.Content = "Kliknij ponownie, aby usunąć na stałe"; }
-            else if (_db is not null)
-            {
-                _db.DeleteHistory();
-                delete.IsEnabled = false;
-                Set("deleted", "Dane", "Historia usunięta. Trwająca sesja gry pozostanie.");
-            }
-            return Task.CompletedTask;
-        });
-    }
-
-    private void ShowBooster()
-    {
-        using var bar = Registry.CurrentUser.OpenSubKey(GameBarKey);
-        Toggle("Tryb gry Windows", bar?.GetValue("AutoGameModeEnabled") is not 0, on =>
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(GameBarKey);
-            key.SetValue("AutoGameModeEnabled", on ? 1 : 0, RegistryValueKind.DWord);
-        });
-        var top = Process.GetProcesses().Select(p => { using (p) return (p.ProcessName, Mb: p.WorkingSet64 >> 20); })
-            .OrderByDescending(p => p.Mb).Take(8);
-        Set("ramtop", "Najwięcej pamięci używają", string.Join("\n", top.Select(p => $"{p.ProcessName}: {p.Mb} MB")));
-        ShowAutostart();
-        ShowClosableApps();
-    }
 
     private DateTime _lastCheck, _lastNotice;
 
@@ -147,22 +62,6 @@ public sealed partial class MainWindow
     private const string DisabledKey = @"Software\ZyrenHub\DisabledRun";
 
     // wyłączony wpis trafia do kopii, więc można go przywrócić
-    private void ShowAutostart()
-    {
-        foreach (var (from, to, enabled) in new[] { (RunKey, DisabledKey, true), (DisabledKey, RunKey, false) })
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(from);
-            foreach (var name in key?.GetValueNames() ?? [])
-            {
-                if (name == "ZyrenHub") continue;
-                Toggle($"Autostart: {name}", enabled, _ =>
-                {
-                    Move(name, from, to);
-                    Body.Children.Clear(); _values.Clear(); ShowBooster();
-                });
-            }
-        }
-    }
 
     private static void Move(string name, string from, string to)
     {

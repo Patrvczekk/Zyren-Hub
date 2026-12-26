@@ -71,39 +71,33 @@ public sealed partial class MainWindow : Window
         Body.Children.Clear();
         _values.Clear();
         Save(_settings with { LastModule = id });
+        // czujniki czytamy cały czas, żeby wykresy nie zaczynały się od nowa
+        _timer.Start();
 
         if (id == "statistics")
         {
-            _timer.Stop();
             ShowStatsPage();
         }
         else if (id == "library")
         {
-            _timer.Stop();
             ShowLibrary();
         }
         else if (id is "dashboard" or "hardware")
         {
-            Set("status", "Stan", "Odczytuję czujniki…");
-            if (id == "hardware")
+            if (id == "dashboard")
             {
-                Set("board", "Płyta główna i BIOS", BoardInfo());
-                if (!IsAdmin()) AddButton("Uruchom jako administrator (temperatury)", RestartAsAdminAsync);
-                AddButton("Pokaż RAM, stan dysków i sterowniki", async () =>
-                {
-                    var info = await Task.Run(() => (Ram: SystemInfo.Memory(), Disks: SystemInfo.Disks(), Drivers: SystemInfo.Drivers()));
-                    if (_page != "hardware") return;
-                    Set("modules", "Moduły RAM", info.Ram);
-                    Set("health", "Stan dysków według Windows", info.Disks);
-                    Set("drivers", "Sterowniki (bez Microsoft)", info.Drivers);
-                });
+                Heading.Text = DateTime.Now.Hour is >= 5 and < 18 ? "Dzień dobry" : "Dobry wieczór";
+                if (_root is not null) Body.Children.Add(_root);
             }
-            _timer.Start();
+            else
+            {
+                if (!IsAdmin()) AddButton("Uruchom jako administrator (temperatury)", RestartAsAdminAsync);
+                _hw = null;
+            }
             await RefreshAsync();
         }
         else
         {
-            _timer.Stop();
             if (!await ShowExtraAsync(id)) Set("todo", "Jeszcze niezaimplementowane", $"Ten moduł powstanie w etapie {module.Stage}.");
         }
     }
@@ -118,8 +112,8 @@ public sealed partial class MainWindow : Window
             double? Ram(string n) => sensors.FirstOrDefault(x => x.Kind == DeviceKind.Memory && !x.Device.Contains("Virtual") && x.Name == n)?.Value;
             (_ramUsed, _ramFree) = (Ram("Memory Used"), Ram("Memory Available"));
             _cpuName = sensors.FirstOrDefault(x => x.Kind == DeviceKind.Cpu)?.Device;
-            if (_page == "dashboard") ShowDashboard(Snapshot.From(sensors));
-            else if (_page == "hardware") ShowHardware(sensors);
+            ShowDashboard(Snapshot.From(sensors));
+            if (_page == "hardware") ShowHardware(sensors);
         }
         catch (Exception ex)
         {

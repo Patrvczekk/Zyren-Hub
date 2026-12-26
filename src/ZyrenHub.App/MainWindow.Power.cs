@@ -29,37 +29,12 @@ public sealed partial class MainWindow
         {
             var plans = PowerPlans.Parse(await PowerCfgAsync("/list"));
             var active = await ActivePlanAsync();
-            if (_page != "booster") return;
-            var box = new ComboBox
+            if (_page != "booster" || plans.Count == 0) return;
+            Row(Section("ZASILANIE"), "Plan", Segmented(plans.Select(p => p.Name).ToList(), plans.FindIndex(p => p.Id == active), async i =>
             {
-                Header = "Plan zasilania Windows (zmienia zużycie energii, nie gwarantuje więcej FPS)",
-                ItemsSource = plans.Select(p => p.Name).ToList(),
-                SelectedIndex = plans.FindIndex(p => p.Id == active)
-            };
-            box.SelectionChanged += async (_, _) =>
-            {
-                if (box.SelectedIndex < 0) return;
-                try { await PowerCfgAsync("/setactive", plans[box.SelectedIndex].Id); }
+                try { await PowerCfgAsync("/setactive", plans[i].Id); }
                 catch (Exception ex) { Log.Error(ex, "Nie zmieniono planu"); Set("powererr", "Błąd", "Nie udało się zmienić planu."); }
-            };
-            Body.Children.Add(box);
-
-            foreach (var game in _games)
-            {
-                var choice = new ComboBox
-                {
-                    Header = $"Plan na czas gry: {game.Name}",
-                    ItemsSource = plans.Select(p => p.Name).Prepend("Bez zmian").ToList(),
-                    SelectedIndex = plans.FindIndex(p => p.Id == _settings.GamePlans.GetValueOrDefault(game.Id)) + 1
-                };
-                choice.SelectionChanged += (_, _) =>
-                {
-                    var map = new Dictionary<string, string>(_settings.GamePlans);
-                    if (choice.SelectedIndex <= 0) map.Remove(game.Id); else map[game.Id] = plans[choice.SelectedIndex - 1].Id;
-                    Save(_settings with { GamePlans = map });
-                };
-                Body.Children.Add(choice);
-            }
+            }));
         }
         catch (Exception ex) { Log.Error(ex, "Plany zasilania niedostępne"); }
     }

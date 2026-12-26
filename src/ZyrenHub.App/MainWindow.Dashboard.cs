@@ -14,17 +14,16 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, Tile> _tiles = new();
     private StackPanel? _root, _shelf;
     private Grid? _grid;
-    private TextBlock? _disks, _recent;
+    private TextBlock? _disks, _recent, _warn;
     private string? _cpuName;
     private double? _ramUsed, _ramFree;
     private string _shelfKey = "";
 
     private void ShowDashboard(Snapshot s)
     {
-        var ok = s.CpuTemp.Value is not null;
-        Set("status", "Stan", ok ? "" : "Brak temperatury CPU. Może być potrzebny sterownik PawnIO i uruchomienie jako administrator.");
-        ((FrameworkElement)((FrameworkElement)_values["status"].Parent).Parent).Visibility = ok ? Visibility.Collapsed : Visibility.Visible;
-        if (_root is null || !Body.Children.Contains(_root)) BuildDashboard();
+        if (_root is null) BuildDashboard();
+        if (_page == "dashboard" && !Body.Children.Contains(_root)) Body.Children.Add(_root);
+        _warn!.Visibility = s.CpuTemp.Value is null ? Visibility.Visible : Visibility.Collapsed;
 
         string Temp(Reading r) => Personalization.Temperature(r, _settings.Fahrenheit);
         string Gb(double? v) => v is double g ? $"{g:0.0} GB" : "brak";
@@ -59,6 +58,8 @@ public sealed partial class MainWindow
         _tiles.Clear();
         _shelfKey = "";
         _root = new StackPanel { Spacing = 16 };
+        _warn = Label("Brak temperatury CPU. Uruchom aplikację jako administrator w zakładce Sprzęt.", 13, 0.6);
+        _root.Children.Add(_warn);
         _grid = new Grid { ColumnSpacing = 16 };
         for (var i = 0; i < 3; i++) _grid.ColumnDefinitions.Add(new ColumnDefinition());
         _root.Children.Add(_grid);
@@ -80,7 +81,6 @@ public sealed partial class MainWindow
         _disks = Label("");
         disks.Children.Add(_disks);
         _root.Children.Add(Card(disks));
-        Body.Children.Add(_root);
     }
 
     // półka z okładkami; budowana od nowa tylko po zmianie listy gier

@@ -56,6 +56,8 @@ internal sealed class LiveChart
         _line.Data = Curve(p, false);
         _area.Data = Curve(p, true);
 
+        // poza ekranem tylko zapisujemy położenie, bez animacji
+        if (!View.IsLoaded) { _shift.X = -Step; _dotShift.Y = p[^1].Y; return; }
         _story = new Storyboard();
         Animate(_shift, "X", 0, -Step, seconds);
         Animate(_dotShift, "Y", p[^2].Y, p[^1].Y, seconds);

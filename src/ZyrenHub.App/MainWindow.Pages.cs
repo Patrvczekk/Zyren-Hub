@@ -1,0 +1,100 @@
+using System.Diagnostics;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.Win32;
+using Serilog;
+using ZyrenHub.Core;
+
+namespace ZyrenHub.App;
+
+public sealed partial class MainWindow
+{
+    private void ShowSettings()
+    {
+        var general = Section("OGÓLNE");
+        using var run = Registry.CurrentUser.OpenSubKey(RunKey);
+        void Add(StackPanel s, string title, bool value, Action<bool> changed) => Row(s, title, Switch(title, value, changed));
+        Add(general, "Uruchamiaj razem z Windows", run?.GetValue("ZyrenHub") is not null, on =>
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (on) key.SetValue("ZyrenHub", $"\"{Environment.ProcessPath}\"");
+            else key.DeleteValue("ZyrenHub", false);
+        });
+        Add(general, "Zamknięcie okna chowa do zasobnika", _settings.MinimizeOnClose, on => Save(_settings with { MinimizeOnClose = on }));
+        Add(general, "Powiadomienia o wysokiej temperaturze", _settings.Notifications, on => Save(_settings with { Notifications = on }));
+        Add(general, "Temperatury w °F", _settings.Fahrenheit, on => Save(_settings with { Fahrenheit = on }));
+
+        var look = Section("WYGLĄD I ODŚWIEŻANIE");
+        var accents = Personalization.Accents.Select(a => a.Name).ToList();
+        Row(look, "Kolor (po ponownym uruchomieniu)", Segmented(accents, accents.IndexOf(Personalization.Find(_settings.Accent).Name),
+            i => Save(_settings with { Accent = accents[i] })));
+        int[] seconds = [1, 2, 5];
+        Row(look, "Odczyt czujników", Segmented(["1 s", "2 s", "5 s"], Array.IndexOf(seconds, _settings.RefreshSeconds), i =>
+        {
+            Save(_settings with { RefreshSeconds = seconds[i] });
+            _timer.Interval = TimeSpan.FromSeconds(seconds[i]);
+        }));
+
+        var version = typeof(App).Assembly.GetName().Version!;
+        var app = Section("APLIKACJA");
+        var check = new Button { Content = "Sprawdź" };
+        check.Click += async (_, _) => await CheckUpdateAsync(true);
+        Row(app, $"Wersja {version.ToString(3)}", check);
+        var confirmed = false;
+        var delete = new Button { Content = "Usuń" };
+        delete.Click += (_, _) =>
+        {
+            if (!confirmed) { confirmed = true; delete.Content = "Na pewno? Kliknij ponownie"; }
+            else if (_db is not null) { _db.DeleteHistory(); delete.IsEnabled = false; delete.Content = "Usunięto"; }
+        };
+        Row(app, "Historia gier i benchmarków", delete);
+    }
+
+    private void ShowBooster()
+    {
+        var system = Section("SYSTEM");
+        using var bar = Registry.CurrentUser.OpenSubKey(GameBarKey);
+        Row(system, "Tryb gry Windows", Switch("Tryb gry Windows", bar?.GetValue("AutoGameModeEnabled") is not 0, on =>
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(GameBarKey);
+            key.SetValue("AutoGameModeEnabled", on ? 1 : 0, RegistryValueKind.DWord);
+        }));
+
+        // procesy o tej samej nazwie liczone razem
+        var all = Process.GetProcesses();
+        var top = all.GroupBy(p => p.ProcessName)
+            .Select(g => (Name: g.Key, Mb: g.Sum(p => p.WorkingSet64) >> 20, Ids: g.Where(p => p.MainWindowHandle != 0).Select(p => p.Id).ToList()))
+            .OrderByDescending(p => p.Mb).Take(6).ToList();
+        foreach (var p in all) p.Dispose();
+        var memory = Section("NAJWIĘCEJ PAMIĘCI");
+        foreach (var app in top)
+        {
+            var side = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
+            var size = Label($"{app.Mb} MB", 13, 0.6);
+            size.VerticalAlignment = VerticalAlignment.Center;
+            side.Children.Add(size);
+            var close = new Button { Content = "Zamknij", Width = 96, Opacity = app.Ids.Count > 0 && app.Name is not ("explorer" or "ZyrenHub.App") ? 1 : 0 };
+            close.IsEnabled = close.Opacity > 0;
+            close.Click += (_, _) =>
+            {
+                foreach (var id in app.Ids)
+                    try { using var process = Process.GetProcessById(id); process.CloseMainWindow(); }
+                    catch (Exception ex) { Log.Warning(ex, "Nie zamknięto {Name}", app.Name); }
+                close.Content = "Wysłano";
+                close.IsEnabled = false;
+            };
+            side.Children.Add(close);
+            Row(memory, app.Name, side);
+        }
+
+        var startup = Section("AUTOSTART");
+        foreach (var (from, enabled) in new[] { (RunKey, true), (DisabledKey, false) })
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(from);
+            foreach (var name in key?.GetValueNames() ?? [])
+                if (name != "ZyrenHub")
+                    Row(startup, name, Switch(name, enabled, on => Move(name, on ? DisabledKey : RunKey, on ? RunKey : DisabledKey)));
+        }
+    }
+
+}

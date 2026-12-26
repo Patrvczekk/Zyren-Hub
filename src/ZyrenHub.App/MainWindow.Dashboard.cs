@@ -10,7 +10,7 @@ namespace ZyrenHub.App;
 public sealed partial class MainWindow
 {
     private const int HistoryLength = 60;
-    private sealed record Tile(TextBlock Title, TextBlock Big, TextBlock Badge, StackPanel Rows, Polyline Line, Polygon Area, Ellipse Dot, List<double> History);
+    private sealed record Tile(TextBlock Title, TextBlock Big, TextBlock Badge, StackPanel Rows, LiveChart Chart, List<double> History);
     private readonly Dictionary<string, Tile> _tiles = new();
     private StackPanel? _root, _shelf;
     private Grid? _grid;
@@ -91,17 +91,9 @@ public sealed partial class MainWindow
         if (key == _shelfKey) return;
         _shelfKey = key;
         _shelf!.Children.Clear();
-        var steam = (Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam")?.GetValue("SteamPath") as string)?.Replace('/', '\\');
         foreach (var game in games)
         {
-            var art = new Grid { Width = 128, Height = 184, CornerRadius = new CornerRadius(16), Background = Brush(90, 109, 63, 217) };
-            art.Children.Add(new TextBlock { Text = game.Name, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12), VerticalAlignment = VerticalAlignment.Bottom, FontFamily = new FontFamily("Bahnschrift") });
-            try
-            {
-                if (Covers.Find(game.Id, CoverDir, steam) is { } file)
-                    art.Children.Add(new Image { Stretch = Stretch.UniformToFill, Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(file)) { DecodePixelWidth = 256 } });
-            }
-            catch (Exception ex) { Serilog.Log.Warning(ex, "Okładka: {Game}", game.Name); }
+            var art = Art(game, 128, 184);
             var tile = new Button { Content = art, Padding = new Thickness(0), CornerRadius = new CornerRadius(16) };
             ToolTipService.SetToolTip(tile, game.Name);
             tile.Click += (_, _) => Navigate("library");
@@ -119,9 +111,7 @@ public sealed partial class MainWindow
                 : key == "ram" ? Windows.UI.Color.FromArgb(255, 110, 168, 255) : Windows.UI.Color.FromArgb(255, 217, 122, 240);
             var accent = new SolidColorBrush(c);
             tile = new(Label("", 15), Label("", 40), Label("", 12), new StackPanel(),
-                new Polyline { Stroke = accent, StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round },
-                new Polygon { Fill = Brush(35, c.R, c.G, c.B) },
-                new Ellipse { Width = 9, Height = 9, Fill = Brush(255, 255, 255, 255), Stroke = accent, StrokeThickness = 2 }, new List<double>());
+                new LiveChart(c), new List<double>());
             tile.Big.FontFamily = new FontFamily("Bahnschrift");
             tile.Title.MaxLines = 1;
             tile.Title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -130,10 +120,6 @@ public sealed partial class MainWindow
             var head = new StackPanel { Spacing = 2 };
             head.Children.Add(Label(key == "cpu" ? "PROCESOR" : key == "ram" ? "PAMIĘĆ" : "GRAFIKA", 11, 0.5));
             head.Children.Add(tile.Title);
-            var chart = new Canvas { Width = 210, Height = 60 };
-            chart.Children.Add(tile.Area);
-            chart.Children.Add(tile.Line);
-            chart.Children.Add(tile.Dot);
             var live = Label("● NA ŻYWO", 10);
             live.Foreground = accent;
             var pulse = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation { From = 1, To = 0.3, Duration = new Duration(TimeSpan.FromSeconds(1)), AutoReverse = true, RepeatBehavior = Microsoft.UI.Xaml.Media.Animation.RepeatBehavior.Forever };
@@ -144,7 +130,7 @@ public sealed partial class MainWindow
             live.Loaded += (_, _) => blink.Begin();
             var activity = new StackPanel { Spacing = 8 };
             activity.Children.Add(live);
-            activity.Children.Add(new Viewbox { Child = chart });
+            activity.Children.Add(tile.Chart.View);
 
             var panel = new StackPanel { Spacing = 12 };
             panel.Children.Add(head);
@@ -190,23 +176,6 @@ public sealed partial class MainWindow
             tile.Rows.Children.Add(row);
         }
 
-        var line = new PointCollection();
-        var area = new PointCollection();
-        foreach (var (x, y) in Chart.Points(tile.History, HistoryLength, 200, 50))
-        {
-            line.Add(new Windows.Foundation.Point(x + 5, y + 5));
-            area.Add(new Windows.Foundation.Point(x + 5, y + 5));
-        }
-        tile.Dot.Visibility = line.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (line.Count > 0)
-        {
-            var last = line[line.Count - 1];
-            Canvas.SetLeft(tile.Dot, last.X - 4.5);
-            Canvas.SetTop(tile.Dot, last.Y - 4.5);
-            area.Add(new Windows.Foundation.Point(last.X, 60));
-            area.Add(new Windows.Foundation.Point(line[0].X, 60));
-        }
-        tile.Line.Points = line;
-        tile.Area.Points = area;
+        tile.Chart.Push(percent);
     }
 }

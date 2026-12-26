@@ -45,9 +45,8 @@ public sealed partial class MainWindow : Window
 
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
         BuildMenu();
-        BoostButton.Click += (_, _) => Navigate("booster");
         // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran
-        Root.SizeChanged += (_, e) => PagePanel.Width = Math.Clamp(e.NewSize.Width - 88, 320, 1280);
+        Root.SizeChanged += (_, e) => PagePanel.Width = Math.Max(e.NewSize.Width, 320);
         Root.Loaded += async (_, _) => { Drift.Begin(); await CheckUpdateAsync(false); };
 
         var last = "dashboard";
@@ -59,6 +58,7 @@ public sealed partial class MainWindow : Window
 
     private async void Navigate(string id)
     {
+        if (!_menu.ContainsKey(id)) id = "dashboard";
         if (id == _page) return;
         var module = ModuleCatalog.Find(id);
         Highlight(id);
@@ -72,7 +72,12 @@ public sealed partial class MainWindow : Window
         _values.Clear();
         Save(_settings with { LastModule = id });
 
-        if (id == "library")
+        if (id == "statistics")
+        {
+            _timer.Stop();
+            ShowStatsPage();
+        }
+        else if (id == "library")
         {
             _timer.Stop();
             ShowLibrary();

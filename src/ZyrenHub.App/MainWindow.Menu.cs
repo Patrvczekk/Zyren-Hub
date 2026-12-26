@@ -67,31 +67,20 @@ public sealed partial class MainWindow
         element.PointerExited += (_, _) => element.Translation = Vector3.Zero;
     }
 
-    // wąski pasek ikon; nazwy w dymkach
+    // górne menu w formie pigułek
     private void BuildMenu()
     {
-        Menu.HorizontalAlignment = HorizontalAlignment.Center;
-        Menu.Spacing = 4;
-        Menu.Children.Add(new Image { Width = 40, Height = 40, Margin = new Thickness(0, 4, 0, 10), Source = new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "logo.png"))) });
-        Group("dashboard", "performance", "hardware", "statistics");
-        Group("library", "booster", "overlay", "benchmark");
-        Group("diagnostics", "tools", "discord", "settings");
-    }
-
-    private void Group(params string[] ids)
-    {
-        Menu.Children.Add(new Shapes.Rectangle { Width = 24, Height = 1, Fill = Brush(50, 185, 164, 255), Margin = new Thickness(0, 6, 0, 6) });
-        foreach (var id in ids)
+        foreach (var (id, title) in new[] { ("dashboard", "Pulpit"), ("library", "Gry"), ("statistics", "Statystyki"), ("booster", "Boost"), ("hardware", "Sprzęt"), ("settings", "Ustawienia") })
         {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(Icon(id));
+            row.Children.Add(new TextBlock { Text = title });
             var button = new Button
             {
-                Content = Icon(id), Width = 46, Height = 46, Padding = new Thickness(0), CornerRadius = new CornerRadius(15),
+                Content = row, MinHeight = 40, Padding = new Thickness(20, 8, 20, 8), CornerRadius = new CornerRadius(16),
                 Background = Brush(0, 0, 0, 0), BorderBrush = Brush(0, 0, 0, 0)
             };
-            ToolTipService.SetToolTip(button, ModuleCatalog.Find(id).Title);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, ModuleCatalog.Find(id).Title);
             button.Click += (_, _) => Navigate(id);
-            Lift(button, 0, -2);
             _menu[id] = button;
             Menu.Children.Add(button);
         }

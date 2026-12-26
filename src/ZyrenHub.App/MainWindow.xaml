@@ -15,24 +15,23 @@
         </DoubleAnimation>
       </Storyboard>
     </Grid.Resources>
-    <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/></Grid.RowDefinitions>
-    <Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition/></Grid.ColumnDefinitions>
-    <Ellipse Grid.RowSpan="2" Grid.ColumnSpan="2" Width="800" Height="640" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-260,-200,0" IsHitTestVisible="False">
+    <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+    <Ellipse Grid.RowSpan="3" Width="800" Height="640" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-260,-200,0" IsHitTestVisible="False">
       <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#556D3FD9" Offset="0"/><GradientStop Color="#006D3FD9" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
       <Ellipse.RenderTransform><TranslateTransform x:Name="GlowA"/></Ellipse.RenderTransform>
     </Ellipse>
-    <Ellipse Grid.RowSpan="2" Grid.ColumnSpan="2" Width="700" Height="600" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-240,0,0,-260" IsHitTestVisible="False">
+    <Ellipse Grid.RowSpan="3" Width="700" Height="600" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-240,0,0,-260" IsHitTestVisible="False">
       <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#44402A9E" Offset="0"/><GradientStop Color="#00402A9E" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
       <Ellipse.RenderTransform><TranslateTransform x:Name="GlowB"/></Ellipse.RenderTransform>
     </Ellipse>
-    <Grid x:Name="TitleBar" Grid.ColumnSpan="2" Padding="16,0" Background="Transparent">
+    <Grid x:Name="TitleBar" Padding="16,0" Background="Transparent">
       <TextBlock Text="ZYREN HUB" FontFamily="Bahnschrift" CharacterSpacing="300" FontSize="12" VerticalAlignment="Center" Opacity="0.55"/>
     </Grid>
-    <Border Grid.Row="1" Margin="12,0,0,12" Padding="8" Style="{StaticResource GlassCard}">
-      <ScrollViewer VerticalScrollBarVisibility="Hidden"><StackPanel x:Name="Menu" Spacing="2"/></ScrollViewer>
+    <Border Grid.Row="1" HorizontalAlignment="Center" Margin="0,4,0,12" Padding="6" Style="{StaticResource GlassCard}">
+      <StackPanel x:Name="Menu" Orientation="Horizontal" Spacing="4"/>
     </Border>
-    <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel x:Name="PagePanel" Padding="24,8,24,24" Spacing="20" HorizontalAlignment="Left">
+    <ScrollViewer x:Name="Scroller" Grid.Row="2" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="PagePanel" Padding="32,8,32,32" Spacing="20" HorizontalAlignment="Left">
         <StackPanel.RenderTransform><TranslateTransform x:Name="PageShift"/></StackPanel.RenderTransform>
         <Grid>
           <StackPanel Spacing="4">
@@ -42,7 +41,6 @@
               <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#B9A4FF" Offset="0"/><GradientStop Color="#00B9A4FF" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
             </Rectangle>
           </StackPanel>
-          <Button x:Name="BoostButton" Content="⚡ Boost" Style="{StaticResource AccentButtonStyle}" CornerRadius="20" Padding="24,10" HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </Grid>
         <StackPanel x:Name="Body" Spacing="16">
         </StackPanel>

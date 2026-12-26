@@ -57,7 +57,7 @@ public sealed partial class MainWindow
     private void ShowLibrary()
     {
         if (_db is null) { Set("lib", "Biblioteka", "Biblioteka nie jest jeszcze gotowa. Jeśli tak zostanie, sprawdź log."); return; }
-        var add = new Button { Content = "Dodaj grę (.exe)" };
+        var add = new Button { Content = "+ Dodaj grę" };
         add.Click += async (_, _) =>
         {
             try
@@ -68,62 +68,37 @@ public sealed partial class MainWindow
                 if (file is null) return;
                 _db.Save(new Game("manual:" + file.Path.ToLowerInvariant(), Path.GetFileNameWithoutExtension(file.Path), "Ręcznie", file.Path));
                 _games = _db.Games();
-                if (_page == "library") { Body.Children.Clear(); _values.Clear(); ShowLibrary(); }
+                ReloadLibrary();
             }
             catch (Exception ex) { Log.Error(ex, "Nie dodano gry"); }
         };
         Body.Children.Add(add);
         var totals = _db.Totals();
-        foreach (var g in _games.OrderByDescending(g => _settings.Favorites.Contains(g.Id)))
-        {
-            Set(g.Id, g.Name, $"{g.Source} · {(totals.TryGetValue(g.Id, out var t) ? Time(t.Total) : "jeszcze nie grano")}");
-            AddCover(g);
-            AddGameButtons(g);
-        }
+        var wall = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 204, ItemHeight = 372 };
+        foreach (var g in _games.OrderByDescending(g => _settings.Favorites.Contains(g.Id)).ThenBy(g => g.Name))
+            wall.Children.Add(GameTile(g, totals.TryGetValue(g.Id, out var t) ? Time(t.Total) : "jeszcze nie grano"));
+        Body.Children.Add(wall);
+    }
+
+    private void ReloadLibrary()
+    {
+        if (_page != "library") return;
+        Body.Children.Clear(); _values.Clear(); ShowLibrary();
     }
 
     private static string CoverDir => Path.Combine(App.DataDir, "covers");
 
-    private void AddCover(Game game)
+    private StackPanel GameTile(Game game, string time)
     {
-        var card = (StackPanel)_values[game.Id].Parent;
-        try
-        {
-            var steam = (Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam")?.GetValue("SteamPath") as string)?.Replace('/', '\\');
-            if (Covers.Find(game.Id, CoverDir, steam) is { } file)
-                card.Children.Add(new Image
-                {
-                    Width = 120, Height = 180, HorizontalAlignment = HorizontalAlignment.Left,
-                    Stretch = Microsoft.UI.Xaml.Media.Stretch.UniformToFill,
-                    Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(file))
-                    { CreateOptions = Microsoft.UI.Xaml.Media.Imaging.BitmapCreateOptions.IgnoreImageCache, DecodePixelWidth = 240 }
-                });
-        }
-        catch (Exception ex) { Log.Warning(ex, "Okładka: {Game}", game.Name); }
+        var tile = new StackPanel { Width = 180, Spacing = 6 };
+        tile.Children.Add(Art(game, 180, 270));
+        tile.Children.Add(new TextBlock { Text = game.Name, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 15 });
+        tile.Children.Add(new TextBlock { Text = time, FontSize = 12, Opacity = 0.55 });
 
-        var pick = new Button { Content = "Ustaw okładkę" };
-        pick.Click += async (_, _) =>
-        {
-            try
-            {
-                var picker = new FileOpenPicker(AppWindow.Id);
-                foreach (var type in new[] { ".jpg", ".jpeg", ".png" }) picker.FileTypeFilter.Add(type);
-                var chosen = await picker.PickSingleFileAsync();
-                if (chosen is null) return;
-                Covers.Set(game.Id, CoverDir, chosen.Path);
-                if (_page == "library") { Body.Children.Clear(); _values.Clear(); ShowLibrary(); }
-            }
-            catch (Exception ex) { Log.Error(ex, "Nie ustawiono okładki"); Set("covererr", "Błąd", "Nie udało się ustawić okładki."); }
-        };
-        card.Children.Add(pick);
-    }
-
-    private void AddGameButtons(Game game)
-    {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         if (Launch.Target(game) is { } target)
         {
-            var play = new Button { Content = "Uruchom" };
+            var play = new Button { Content = "▶ Graj", Style = (Style)Application.Current.Resources["AccentButtonStyle"], CornerRadius = new CornerRadius(16) };
             play.Click += (_, _) =>
             {
                 try
@@ -135,37 +110,30 @@ public sealed partial class MainWindow
             };
             row.Children.Add(play);
         }
-        var favorite = new Button { Content = _settings.Favorites.Contains(game.Id) ? "Usuń z ulubionych" : "Dodaj do ulubionych" };
-        favorite.Click += (_, _) =>
-        {
-            var list = _settings.Favorites.Contains(game.Id)
-                ? _settings.Favorites.Where(f => f != game.Id)
-                : _settings.Favorites.Append(game.Id);
-            Save(_settings with { Favorites = list.ToArray() });
-            Body.Children.Clear(); _values.Clear(); ShowLibrary();
-        };
-        row.Children.Add(favorite);
-        var card = (StackPanel)_values[game.Id].Parent;
-        card.Children.Add(row);
 
+        var menu = new MenuFlyout();
+        void Item(string text, Action run)
+        {
+            var item = new MenuFlyoutItem { Text = text };
+            item.Click += (_, _) => run();
+            menu.Items.Add(item);
+        }
+        Item(_settings.Favorites.Contains(game.Id) ? "Usuń z ulubionych" : "Dodaj do ulubionych", () =>
+        {
+            Save(_settings with { Favorites = (_settings.Favorites.Contains(game.Id)
+                ? _settings.Favorites.Where(f => f != game.Id) : _settings.Favorites.Append(game.Id)).ToArray() });
+            ReloadLibrary();
+        });
         var folder = File.Exists(game.Path) ? Path.GetDirectoryName(game.Path)! : game.Path;
-        var open = new Button { Content = "Otwórz folder" };
-        open.Click += (_, _) =>
+        Item("Otwórz folder", () =>
         {
             if (Directory.Exists(folder))
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
-        };
-        row.Children.Add(open);
-
-        if (game.Source is "Ręcznie" or "FiveM")
-        {
-            var args = new TextBox { Header = "Argumenty uruchamiania", Text = _settings.LaunchArgs.GetValueOrDefault(game.Id, "") };
-            args.LostFocus += (_, _) => Save(_settings with
-            {
-                LaunchArgs = new Dictionary<string, string>(_settings.LaunchArgs) { [game.Id] = args.Text }
-            });
-            card.Children.Add(args);
-        }
+        });
+        row.Children.Add(new Button { Content = "⋯", Flyout = menu });
+        tile.Children.Add(row);
+        Lift(tile, 0, -6);
+        return tile;
     }
 
     private string GameSummary()

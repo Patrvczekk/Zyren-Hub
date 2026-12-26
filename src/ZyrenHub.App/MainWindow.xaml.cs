@@ -47,10 +47,10 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
         BuildMenu();
         // własne przyciski okna zamiast systemowych
-        var window = (OverlappedPresenter)AppWindow.Presenter;
-        window.SetBorderAndTitleBar(true, false);
-        MinButton.Click += (_, _) => window.Minimize();
-        MaxButton.Click += (_, _) => { if (window.State == OverlappedPresenterState.Maximized) window.Restore(); else window.Maximize(); };
+        var chrome = (OverlappedPresenter)AppWindow.Presenter;
+        chrome.SetBorderAndTitleBar(true, false);
+        MinButton.Click += (_, _) => chrome.Minimize();
+        MaxButton.Click += (_, _) => { if (chrome.State == OverlappedPresenterState.Maximized) chrome.Restore(); else chrome.Maximize(); };
         CloseButton.Click += (_, _) => { if (_settings.MinimizeOnClose && _tray?.Added == true) AppWindow.Hide(); else Close(); };
         Closed += (_, _) => { _widgetTimer.Stop(); _widget?.Close(); _trayMenu?.Close(); };
         // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran

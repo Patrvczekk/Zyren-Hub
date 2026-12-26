@@ -16,9 +16,9 @@ public sealed partial class MainWindow
     private const string BatteryProperty = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
     private readonly DispatcherTimer _widgetTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly Dictionary<string, (DateTime Time, int Percent)> _batteryStart = new();
-    private List<(string Name, int Percent, string Left, bool Charging)> _batteries = new();
+    private List<(string Name, int Percent, string Left, bool Charging, string Type)> _batteries = new();
     private Window? _widget;
-    private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(30) };
     private readonly Dictionary<string, double> _hubHours = new();
     private uint _barColor;
     private readonly HashSet<string> _charging = new();
@@ -26,6 +26,9 @@ public sealed partial class MainWindow
     private int _batteryTick, _changeTicks;
     private bool _reading;
     private string _drawn = "";
+    private bool _shown = true;
+    private int _sampleTick, _barTop;
+    private readonly Dictionary<string, string> _types = new();
     private Area _place;
 
     [StructLayout(LayoutKind.Sequential)] private struct Spot { public int X, Y; }
@@ -77,10 +80,12 @@ public sealed partial class MainWindow
             }
             catch (Exception ex) { Log.Warning(ex, "Baterie urządzeń"); }
         var found = new List<(string Id, string Name, int Percent)>(_windowsBatteries);
+        try { found.AddRange(GamepadBatteries()); }
+        catch (Exception ex) { Log.Debug(ex, "Kontrolery"); }
         try { found.AddRange(await LogitechBatteriesAsync()); }
         catch (Exception ex) { Log.Debug(ex, "G HUB niedostępny"); }
 
-        var list = new List<(string, int, string, bool)>();
+        var list = new List<(string, int, string, bool, string)>();
         foreach (var (id, name, percent) in found.DistinctBy(d => d.Name))
         {
             var charging = _charging.Contains(id);
@@ -93,7 +98,7 @@ public sealed partial class MainWindow
             var rated = Rated.FirstOrDefault(r => name.Contains(r.Model, StringComparison.OrdinalIgnoreCase)).Hours;
             if (hours is null && rated > 0) hours = rated * percent / 100.0;
             var left = charging ? "ładuje się" : hours is double h ? $"ok. {Math.Max(1, (int)h)} h" : "liczę czas…";
-            list.Add((name, percent, left, charging));
+            list.Add((name, percent, left, charging, _types.GetValueOrDefault(id, "")));
         }
         _batteries = list;
         try
@@ -143,6 +148,7 @@ public sealed partial class MainWindow
         foreach (var device in devices.EnumerateArray())
         {
             var id = device.GetProperty("id").GetString()!;
+            if (device.TryGetProperty("deviceType", out var kind)) _types[id] = kind.GetString() ?? "";
             var answer = await Ask($"/battery/{id}/state");
             if (answer is { } raw && !_hubHours.ContainsKey(id)) Log.Information("Bateria z G HUB: {Data}", raw.GetRawText());
             if (answer is { } info && info.TryGetProperty("mileage", out var mileage) && mileage.ValueKind == JsonValueKind.Number && mileage.GetDouble() > 0)
@@ -169,41 +175,91 @@ public sealed partial class MainWindow
     private static readonly (string Model, int Hours)[] Rated =
         [("SUPERLIGHT 2", 95), ("SUPERLIGHT", 70), ("G305", 250), ("G502 LIGHTSPEED", 60), ("G PRO WIRELESS", 60)];
 
-    // widżet jest widoczny tylko wtedy, gdy widać sam pasek zadań
+    // bezprzewodowe kontrolery (np. Xbox), które podają baterię Windows
+    private List<(string, string, int)> GamepadBatteries()
+    {
+        var result = new List<(string, string, int)>();
+        foreach (var pad in Windows.Gaming.Input.RawGameController.RawGameControllers)
+        {
+            var report = pad.TryGetBatteryReport();
+            if (report?.RemainingCapacityInMilliwattHours is not int now || report.FullChargeCapacityInMilliwattHours is not int full || full <= 0) continue;
+            var id = pad.NonRoamableId;
+            _types[id] = "gamepad";
+            if (report.Status == Windows.System.Power.BatteryStatus.Charging) _charging.Add(id); else _charging.Remove(id);
+            result.Add((id, pad.DisplayName, Math.Clamp(now * 100 / full, 0, 100)));
+        }
+        return result;
+    }
+
+    // widżet idzie razem z paskiem: chowa się od razu, a wraca po krótkim potwierdzeniu
     private void WatchTaskbar()
     {
         if (_widget is null) return;
         var taskbar = FindWindowEx(0, 0, "Shell_TrayWnd", null);
         if (taskbar == 0 || !GetWindowRect(taskbar, out var bar)) return;
-        // pytamy, czyje okno jest w rogu paska: gra lub ukryty pasek dają inną odpowiedź
         var screen = DisplayArea.Primary.OuterBounds;
-        var y = (bar.Top + bar.Bottom) / 2;
-        var shown = bar.Top < screen.Y + screen.Height - 8
-            && GetAncestor(WindowFromPoint(new Spot { X = bar.Right - 3, Y = y }), 2) == taskbar;
+        var bottom = screen.Y + screen.Height;
+        var y = Math.Min((bar.Top + bar.Bottom) / 2, bottom - 2);
+        var shown = bar.Top < bottom - 8 && GetAncestor(WindowFromPoint(new Spot { X = bar.Right - 3, Y = y }), 2) == taskbar;
 
-        var visible = _widget.AppWindow.IsVisible;
-        // zmiana musi się utrzymać przez dwa odczyty, żeby nie migało
-        _changeTicks = shown == visible ? 0 : _changeTicks + 1;
-        if (_changeTicks >= 2)
+        _changeTicks = shown && !_shown ? _changeTicks + 1 : 0;
+        if (!shown && _shown) { _shown = false; Clip(); return; }
+        if (shown && !_shown && _changeTicks >= 3) { _shown = true; Clip(); FadeIn((_widget.Content as Grid)?.Children.FirstOrDefault() as FrameworkElement); }
+        if (!_shown) return;
+        // przy chowaniu i wysuwaniu paska widżet przesuwa się razem z nim
+        if (bar.Top != _barTop)
         {
-            _changeTicks = 0;
-            if (shown) { _widget.AppWindow.Show(false); FadeIn(_widget.Content as FrameworkElement); }
-            else _widget.AppWindow.Hide();
-            return;
+            // samo przesunięcie, bez przerysowywania, więc animacje lecą dalej
+            var height = _place.Bottom - _place.Top;
+            var top = bar.Top + (bar.Bottom - bar.Top - height) / 2;
+            _place = new Area { Left = _place.Left, Top = top, Right = _place.Right, Bottom = top + height };
+            _barTop = bar.Top;
+            SetWindowPos(WinRT.Interop.WindowNative.GetWindowHandle(_widget), -1, _place.Left, top, 0, 0, 0x11);
         }
-        if (!visible || !shown) return;
-        var now = SampleBar();
-        var difference = Math.Abs((int)(now & 255) - (int)(_barColor & 255)) + Math.Abs((int)(now >> 8 & 255) - (int)(_barColor >> 8 & 255))
-            + Math.Abs((int)(now >> 16 & 255) - (int)(_barColor >> 16 & 255));
-        if (difference > 12) DrawWidget();
+        if (++_sampleTick < 30) return;
+        _sampleTick = 0;
+        var color = SampleBar();
+        var difference = Math.Abs((int)(color & 255) - (int)(_barColor & 255)) + Math.Abs((int)(color >> 8 & 255) - (int)(_barColor >> 8 & 255))
+            + Math.Abs((int)(color >> 16 & 255) - (int)(_barColor >> 16 & 255));
+        if (difference > 12) { _barColor = color; DrawWidget(); }
     }
 
-    private static void Animate(DependencyObject target, string property, double from, double to, int milliseconds, bool forever = false)
+    // ukrywanie przez wycięcie okna: działa natychmiast i bez czarnego mignięcia
+    private void Clip()
+    {
+        if (_widget is null) return;
+        var handle = WinRT.Interop.WindowNative.GetWindowHandle(_widget);
+        var edge = (int)Math.Ceiling(2 * GetDpiForWindow(handle) / 96.0);
+        SetWindowRgn(handle, _shown ? CreateRectRgn(edge, edge, _place.Right - _place.Left - edge, _place.Bottom - _place.Top - edge) : CreateRectRgn(0, 0, 0, 0), true);
+    }
+
+    // dwie fale zielonej wody sięgające poziomu baterii
+    private static Canvas Water(int percent)
+    {
+        var level = Math.Clamp(36 - 36 * percent / 100, 5, 29);
+        var water = new Canvas();
+        foreach (var (alpha, offset, speed) in new[] { ((byte)60, 0, 2600), ((byte)90, 2, 1700) })
+        {
+            var y = level + offset;
+            var data = $"M0,{y} C8,{y - 4} 16,{y - 4} 24,{y} S40,{y + 4} 48,{y} S64,{y - 4} 72,{y} S88,{y + 4} 96,{y} S112,{y - 4} 120,{y} S136,{y + 4} 144,{y} S160,{y - 4} 168,{y} S184,{y + 4} 192,{y} V40 H0 Z";
+            var move = new Microsoft.UI.Xaml.Media.TranslateTransform();
+            var wave = new Microsoft.UI.Xaml.Shapes.Path
+            {
+                Fill = Brush(alpha, 60, 210, 120), RenderTransform = move,
+                Data = (Microsoft.UI.Xaml.Media.Geometry)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(Microsoft.UI.Xaml.Media.Geometry), data)
+            };
+            wave.Loaded += (_, _) => Animate(move, "X", -48, 0, speed, true, false);
+            water.Children.Add(wave);
+        }
+        return water;
+    }
+
+    private static void Animate(DependencyObject target, string property, double from, double to, int milliseconds, bool forever = false, bool reverse = true)
     {
         var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation { From = from, To = to, Duration = new Duration(TimeSpan.FromMilliseconds(milliseconds)) };
         if (forever)
         {
-            animation.AutoReverse = true;
+            animation.AutoReverse = reverse;
             animation.RepeatBehavior = Microsoft.UI.Xaml.Media.Animation.RepeatBehavior.Forever;
         }
         Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, target);
@@ -266,9 +322,10 @@ public sealed partial class MainWindow
         var top = bar.Top + (bar.Bottom - bar.Top - height) / 2;
         _place = new Area { Left = left, Top = top, Right = left + width, Bottom = top + height };
 
-        if (created || _widget.AppWindow.IsVisible) _barColor = SampleBar();
+        _barTop = bar.Top;
+        if (created) _barColor = SampleBar();
         // przerysowujemy tylko po zmianie, żeby animacje nie zaczynały się od nowa
-        var signature = $"{string.Join("|", _batteries)}|{_barColor}|{left}|{top}";
+        var signature = $"{string.Join("|", _batteries)}|{_barColor}|{left}";
         if (signature == _drawn) return;
         _drawn = signature;
         byte r = (byte)_barColor, g = (byte)(_barColor >> 8), b = (byte)(_barColor >> 16);
@@ -301,8 +358,6 @@ public sealed partial class MainWindow
                 var bolt = Shape("M13,2 L4,14 H11 L10,22 L20,9 H13 Z", 11, green, green);
                 top1.Children.Add(bolt);
                 bolt.Loaded += (_, _) => Animate(bolt, "Opacity", 1, 0.25, 700, true);
-                fill.Width = 44;
-                fill.Loaded += (_, _) => Animate(scale1, "ScaleX", device.Percent / 100.0, 1, 1400, true);
             }
             else
             {
@@ -318,12 +373,15 @@ public sealed partial class MainWindow
             time.TextWrapping = TextWrapping.NoWrap;
             text.Children.Add(time);
             var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(12, 0, 10, 0) };
-            item.Children.Add(Shape(DeviceIcon(device.Name), 20, device.Charging ? green : ink));
+            item.Children.Add(Shape(DeviceIcon($"{device.Name} {device.Type}"), 20, ink));
             item.Children.Add(text);
             // kapsułka
+            var inside = new Grid();
+            if (device.Charging) inside.Children.Add(Water(device.Percent));
+            inside.Children.Add(item);
             var pill = new Border
             {
-                Height = 36, CornerRadius = new CornerRadius(18), Child = item,
+                Width = 104, Height = 36, CornerRadius = new CornerRadius(18), Child = inside,
                 Background = Brush(light ? (byte)150 : (byte)24, 255, 255, 255),
                 BorderThickness = new Thickness(1), BorderBrush = device.Charging ? Brush(150, 76, 201, 120) : Brush(30, 128, 128, 140)
             };
@@ -340,11 +398,13 @@ public sealed partial class MainWindow
             DwmSetWindowAttribute(handle, 33, ref square, sizeof(int));
             var none = unchecked((int)0xFFFFFFFE);
             DwmSetWindowAttribute(handle, 34, ref none, sizeof(int));
+            var off = 1;
+            DwmSetWindowAttribute(handle, 3, ref off, sizeof(int));
+            _shown = true;
             _widget.AppWindow.Show(false);
         }
         SetWindowPos(handle, -1, left, top, width, height, 0x10);
-        // obcinamy brzegi okna, żeby nie było widać jego ramki; zostaje sama kapsułka
-        var edge = (int)Math.Ceiling(2 * scale);
-        SetWindowRgn(handle, CreateRectRgn(edge, edge, width - edge, height - edge), true);
+        // obcinamy brzegi okna (ramkę); przy schowanym pasku okno jest wycięte w całości
+        Clip();
     }
 }

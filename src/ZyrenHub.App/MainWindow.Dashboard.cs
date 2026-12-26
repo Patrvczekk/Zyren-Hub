@@ -86,7 +86,7 @@ public sealed partial class MainWindow
     // półka z okładkami; budowana od nowa tylko po zmianie listy gier
     private void FillShelf()
     {
-        var games = _games.Take(12).ToList();
+        var games = _games.Where(g => !_settings.HiddenGames.Contains(g.Id)).Take(12).ToList();
         var key = string.Join("|", games.Select(g => g.Id));
         if (key == _shelfKey) return;
         _shelfKey = key;

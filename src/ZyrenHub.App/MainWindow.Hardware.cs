@@ -32,6 +32,7 @@ public sealed partial class MainWindow
 
     private void ShowHardware(IReadOnlyList<RawSensor> sensors)
     {
+        if (_hwTab != 0) return;
         if (_hw is null || !Body.Children.Contains(_hw))
         {
             _hwRows.Clear();

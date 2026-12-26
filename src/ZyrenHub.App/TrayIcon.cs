@@ -43,17 +43,12 @@ internal sealed class TrayIcon : IDisposable
         return DefSubclassProc(window, message, w, l);
     }
 
+    public Action<int, int>? ShowMenu { get; set; }
+
     private void Menu()
     {
-        var menu = CreatePopupMenu();
-        AppendMenu(menu, 0, 1, "Otwórz Zyren Hub");
-        AppendMenu(menu, 0, 2, "Zakończ");
         GetCursorPos(out var p);
-        SetForegroundWindow(_window);
-        var chosen = TrackPopupMenu(menu, 0x100, p.X, p.Y, 0, _window, 0);
-        DestroyMenu(menu);
-        if (chosen == 1) _open();
-        if (chosen == 2) _exit();
+        ShowMenu?.Invoke(p.X, p.Y);
     }
 
     public bool SetHotkey(int id, uint modifiers, uint key) => RegisterHotKey(_window, id, modifiers | 0x4000, key);

@@ -75,9 +75,15 @@ public sealed partial class MainWindow
         Body.Children.Add(add);
         var totals = _db.Totals();
         var wall = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 204, ItemHeight = 372 };
-        foreach (var g in _games.OrderByDescending(g => _settings.Favorites.Contains(g.Id)).ThenBy(g => g.Name))
+        foreach (var g in _games.Where(g => !_settings.HiddenGames.Contains(g.Id)).OrderByDescending(g => _settings.Favorites.Contains(g.Id)).ThenBy(g => g.Name))
             wall.Children.Add(GameTile(g, totals.TryGetValue(g.Id, out var t) ? Time(t.Total) : "jeszcze nie grano"));
         Body.Children.Add(wall);
+        if (_settings.HiddenGames.Length > 0)
+        {
+            var restore = new Button { Content = $"Przywróć usunięte ({_settings.HiddenGames.Length})" };
+            restore.Click += (_, _) => { Save(_settings with { HiddenGames = [] }); ReloadLibrary(); };
+            Body.Children.Add(restore);
+        }
     }
 
     // przez Eksploratora, żeby gra nie dostała uprawnień administratora
@@ -141,6 +147,12 @@ public sealed partial class MainWindow
         {
             if (Directory.Exists(folder))
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+        });
+        // plik gry zostaje na dysku; wpis znika z biblioteki także po ponownym skanowaniu
+        Item("Usuń z biblioteki", () =>
+        {
+            Save(_settings with { HiddenGames = _settings.HiddenGames.Append(game.Id).ToArray() });
+            ReloadLibrary();
         });
         row.Children.Add(new Button { Content = "⋯", Flyout = menu });
         tile.Children.Add(row);

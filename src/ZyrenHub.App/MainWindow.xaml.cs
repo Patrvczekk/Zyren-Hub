@@ -33,6 +33,7 @@ public sealed partial class MainWindow : Window
         var tray = _tray = new TrayIcon(WinRT.Interop.WindowNative.GetWindowHandle(this),
             () => { AppWindow.Show(); if (AppWindow.Presenter is OverlappedPresenter w) w.Restore(); Activate(); },
             () => { _exiting = true; Close(); }, OnHotkey);
+        tray.ShowMenu = ShowTrayMenu;
         AppWindow.Closing += (_, e) =>
         {
             if (_exiting || !_settings.MinimizeOnClose) return;
@@ -45,6 +46,12 @@ public sealed partial class MainWindow : Window
 
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
         BuildMenu();
+        var bar = AppWindow.TitleBar;
+        bar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+        bar.ButtonForegroundColor = Windows.UI.Color.FromArgb(255, 220, 208, 255);
+        bar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(70, 139, 108, 255);
+        bar.ButtonHoverForegroundColor = Microsoft.UI.Colors.White;
         // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran
         Root.SizeChanged += (_, e) => PagePanel.Width = Math.Max(e.NewSize.Width, 320);
         Root.Loaded += async (_, _) => { if (_settings.Animations) Drift.Begin();
@@ -96,6 +103,7 @@ public sealed partial class MainWindow : Window
             {
                 if (!IsAdmin()) AddButton("Uruchom jako administrator (temperatury)", RestartAsAdminAsync);
                 _hw = null;
+                ShowHardwareTabs();
             }
             await RefreshAsync();
         }

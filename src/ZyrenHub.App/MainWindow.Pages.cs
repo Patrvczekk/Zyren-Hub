@@ -67,16 +67,23 @@ public sealed partial class MainWindow
         }
     }
 
+    private int _boostTab;
+
     private void ShowBooster()
     {
-        var system = Section("SYSTEM");
-        using var bar = Registry.CurrentUser.OpenSubKey(GameBarKey);
-        Row(system, "Tryb gry Windows", Switch("Tryb gry Windows", bar?.GetValue("AutoGameModeEnabled") is not 0, on =>
+        var tabs = Segmented(["Więcej FPS", "Autostart", "Procesy", "Zasilanie"], _boostTab, async i =>
         {
-            using var key = Registry.CurrentUser.CreateSubKey(GameBarKey);
-            key.SetValue("AutoGameModeEnabled", on ? 1 : 0, RegistryValueKind.DWord);
-        }));
+            _boostTab = i; Body.Children.Clear(); _values.Clear(); ShowBooster(); await ShowPowerPlansAsync();
+        });
+        tabs.HorizontalAlignment = HorizontalAlignment.Left;
+        Body.Children.Add(tabs);
+        if (_boostTab == 0) ShowFpsTweaks();
+        else if (_boostTab == 1) ShowStartup();
+        else if (_boostTab == 2) ShowProcesses();
+    }
 
+    private void ShowProcesses()
+    {
         // procesy o tej samej nazwie liczone razem
         var all = Process.GetProcesses();
         var top = all.GroupBy(p => p.ProcessName)
@@ -104,7 +111,11 @@ public sealed partial class MainWindow
             Row(memory, app.Name, side);
         }
 
-        var startup = Section("AUTOSTART");
+    }
+
+    private void ShowStartup()
+    {
+        var startup = Section("PROGRAMY URUCHAMIANE Z WINDOWS");
         foreach (var (from, enabled) in new[] { (RunKey, true), (DisabledKey, false) })
         {
             using var key = Registry.CurrentUser.OpenSubKey(from);

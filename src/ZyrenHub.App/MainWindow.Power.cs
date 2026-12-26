@@ -29,7 +29,7 @@ public sealed partial class MainWindow
         {
             var plans = PowerPlans.Parse(await PowerCfgAsync("/list"));
             var active = await ActivePlanAsync();
-            if (_page != "booster" || plans.Count == 0) return;
+            if (_page != "booster" || _boostTab != 3 || plans.Count == 0) return;
             Row(Section("ZASILANIE"), "Plan", Segmented(plans.Select(p => p.Name).ToList(), plans.FindIndex(p => p.Id == active), async i =>
             {
                 try { await PowerCfgAsync("/setactive", plans[i].Id); }

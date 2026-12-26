@@ -33,7 +33,7 @@ public partial class App : Application
         try
         {
             var settings = new ZyrenHub.Core.SettingsStore(Path.Combine(DataDir, "settings.json")).Load();
-            var accent = ZyrenHub.Core.Personalization.Find(settings.Accent);
+            var accent = ZyrenHub.Core.Personalization.Find("Fiolet");
             static Windows.UI.Color Parse(string hex) => Windows.UI.Color.FromArgb(255,
                 Convert.ToByte(hex[1..3], 16), Convert.ToByte(hex[3..5], 16), Convert.ToByte(hex[5..7], 16));
             Resources["SystemAccentColor"] = Parse(accent.Main);
@@ -46,8 +46,26 @@ public partial class App : Application
     // zwalnia blokadę jednej kopii przed ponownym uruchomieniem
     public void ReleaseSingle() => _single?.Dispose();
 
+    // zainstalowana wersja przekazuje start do zadania z uprawnieniami (czujniki bez pytania UAC)
+    private static bool HandOffToTask()
+    {
+        if (Environment.GetCommandLineArgs().Contains("--zadanie")
+            || !File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"))) return false;
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        if (new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator)) return false;
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), "/run /tn \"Zyren Hub\"")
+            { UseShellExecute = false, CreateNoWindow = true };
+            using var process = System.Diagnostics.Process.Start(start)!;
+            return process.WaitForExit(5000) && process.ExitCode == 0;
+        }
+        catch (Exception ex) { Log.Warning(ex, "Nie uruchomiono zadania"); return false; }
+    }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        if (HandOffToTask()) { Exit(); return; }
         _single = new Mutex(true, @"Local\ZyrenHub.Single", out var first);
         if (!first)
         {

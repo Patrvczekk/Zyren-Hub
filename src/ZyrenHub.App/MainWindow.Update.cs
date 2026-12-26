@@ -35,7 +35,10 @@ public sealed partial class MainWindow
             var bytes = await http.GetByteArrayAsync(release.SetupUrl);
             if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Niezgodna suma kontrolna instalatora");
-            var file = Path.Combine(Path.GetTempPath(), "ZyrenHub-Setup.exe");
+            // z uprawnieniami zapisujemy w katalogu aplikacji, którego zwykły program nie podmieni
+            var folder = IsAdmin() ? Path.Combine(AppContext.BaseDirectory, "update") : Path.GetTempPath();
+            Directory.CreateDirectory(folder);
+            var file = Path.Combine(folder, "ZyrenHub-Setup.exe");
             await File.WriteAllBytesAsync(file, bytes);
             Process.Start(new ProcessStartInfo(file, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true });
             _exiting = true;

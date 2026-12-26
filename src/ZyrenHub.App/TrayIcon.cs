@@ -6,15 +6,15 @@ internal sealed class TrayIcon : IDisposable
 {
     private const uint Callback = 0x8001;
     private readonly nint _window;
-    private readonly Action _open, _exit, _hotkey;
+    private readonly Action _open, _exit;
+    private readonly Action<int> _hotkey;
     private readonly SubclassProc _proc; // referencja chroni delegata przed GC
     private readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     public bool Added { get; private set; }
 
-    public TrayIcon(nint window, Action open, Action exit, Action hotkey)
+    public TrayIcon(nint window, Action open, Action exit, Action<int> hotkey)
     {
         (_window, _open, _exit, _hotkey) = (window, open, exit, hotkey);
-        RegisterHotKey(window, 1, 0x2 | 0x4 | 0x4000, 'O'); // Ctrl+Shift+O
         _proc = WindowProc;
         SetWindowSubclass(window, _proc, 1, 0);
         Add();
@@ -32,7 +32,7 @@ internal sealed class TrayIcon : IDisposable
     private nint WindowProc(nint window, uint message, nint w, nint l, nuint id, nuint refData)
     {
         if (message == _taskbarCreated) Add(); // po restarcie Eksploratora
-        if (message == 0x312 && w == 1) { _hotkey(); return 0; }
+        if (message == 0x312) { _hotkey((int)w); return 0; }
         if (message == Callback)
         {
             var mouse = (int)l;
@@ -56,6 +56,10 @@ internal sealed class TrayIcon : IDisposable
         if (chosen == 2) _exit();
     }
 
+    public bool SetHotkey(int id, uint modifiers, uint key) => RegisterHotKey(_window, id, modifiers | 0x4000, key);
+
+    public void ClearHotkeys() { for (var id = 1; id <= 9; id++) UnregisterHotKey(_window, id); }
+
     public void Notify(string title, string text)
     {
         var data = Info();
@@ -67,7 +71,7 @@ internal sealed class TrayIcon : IDisposable
 
     public void Dispose()
     {
-        UnregisterHotKey(_window, 1);
+        ClearHotkeys();
         var data = Info();
         Shell_NotifyIcon(2, ref data);
         RemoveWindowSubclass(_window, _proc, 1);

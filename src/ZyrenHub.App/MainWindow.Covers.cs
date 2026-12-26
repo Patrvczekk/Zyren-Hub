@@ -38,18 +38,31 @@ public sealed partial class MainWindow
         var steam = (Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam")?.GetValue("SteamPath") as string)?.Replace('/', '\\');
         if (Covers.Find(game.Id, CoverDir, steam) is { } local) return local;
 
-        var appId = game.Id.StartsWith("steam:") ? game.Id["steam:".Length..] : await SteamIdAsync(game.Name);
-        if (appId is null) return null;
-        foreach (var name in new[] { "library_600x900.jpg", "header.jpg" })
-        {
-            using var response = await CoverHttp.GetAsync($"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/{name}");
-            if (!response.IsSuccessStatusCode) continue;
-            var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"zyren-{Guid.NewGuid():N}.jpg");
-            await File.WriteAllBytesAsync(temp, await response.Content.ReadAsByteArrayAsync());
-            Covers.Set(game.Id, CoverDir, temp);
-            File.Delete(temp);
-            return Covers.Find(game.Id, CoverDir, steam);
-        }
+        // FiveM nie ma strony w Steam, więc dostaje okładkę GTA V
+        var appId = game.Id.StartsWith("steam:") ? game.Id["steam:".Length..] : game.Name == "FiveM" ? "271590" : await SteamIdAsync(game.Name);
+        var url = appId is null ? null : await SteamArtAsync(appId);
+        if (url is null && game.Name.EndsWith(" Demo", StringComparison.OrdinalIgnoreCase)
+            && await SteamIdAsync(game.Name[..^5]) is { } full) url = await SteamArtAsync(full);
+        if (url is null) { Log.Information("Brak okładki: {Game}", game.Name); return null; }
+
+        var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"zyren-{Guid.NewGuid():N}.jpg");
+        await File.WriteAllBytesAsync(temp, await CoverHttp.GetByteArrayAsync(url));
+        Covers.Set(game.Id, CoverDir, temp);
+        File.Delete(temp);
+        return Covers.Find(game.Id, CoverDir, steam);
+    }
+
+    // nowsze gry mają grafiki pod zmiennym adresem, więc pytamy o niego Steam
+    private static async Task<string?> SteamArtAsync(string appId)
+    {
+        if (!int.TryParse(appId, out var id)) return null;
+        var query = JsonSerializer.Serialize(new { ids = new[] { new { appid = id } }, context = new { language = "english", country_code = "PL" }, data_request = new { include_assets = true } });
+        using var doc = JsonDocument.Parse(await CoverHttp.GetStringAsync($"https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json={Uri.EscapeDataString(query)}"));
+        if (!doc.RootElement.GetProperty("response").TryGetProperty("store_items", out var items) || items.GetArrayLength() == 0
+            || !items[0].TryGetProperty("assets", out var assets) || !assets.TryGetProperty("asset_url_format", out var format)) return null;
+        foreach (var key in new[] { "library_capsule_2x", "library_capsule", "header" })
+            if (assets.TryGetProperty(key, out var file))
+                return "https://shared.akamai.steamstatic.com/store_item_assets/" + format.GetString()!.Replace("${FILENAME}", file.GetString());
         return null;
     }
 

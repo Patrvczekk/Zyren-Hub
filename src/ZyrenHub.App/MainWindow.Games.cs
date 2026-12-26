@@ -80,6 +80,19 @@ public sealed partial class MainWindow
         Body.Children.Add(wall);
     }
 
+    // przez Eksploratora, żeby gra nie dostała uprawnień administratora
+    private static void OpenAsUser(string target)
+    {
+        if (!File.Exists(target) && target.Contains("://"))
+        {
+            var link = Path.Combine(App.DataDir, "launch.url");
+            File.WriteAllText(link, $"[InternetShortcut]\r\nURL={target}\r\n");
+            target = link;
+        }
+        var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        System.Diagnostics.Process.Start(explorer, $"\"{target}\"");
+    }
+
     private void ReloadLibrary()
     {
         if (_page != "library") return;
@@ -103,8 +116,7 @@ public sealed partial class MainWindow
             {
                 try
                 {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target)
-                    { UseShellExecute = true, Arguments = File.Exists(target) ? _settings.LaunchArgs.GetValueOrDefault(game.Id, "") : "", WorkingDirectory = File.Exists(target) ? Path.GetDirectoryName(target)! : "" });
+                    OpenAsUser(target);
                 }
                 catch (Exception ex) { Log.Error(ex, "Nie uruchomiono {Game}", game.Name); Set("launcherr", "Błąd", $"Nie udało się uruchomić: {game.Name}"); }
             };

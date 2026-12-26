@@ -2,8 +2,14 @@ using System.Text.Json;
 
 namespace ZyrenHub.Core;
 
+public sealed record Hotkey(bool On, uint Modifiers, uint Key);
+
 public sealed record AppSettings
 {
+    public Dictionary<string, Hotkey> Hotkeys { get; init; } = new();
+    public bool StartHidden { get; init; }
+    public bool Animations { get; init; } = true;
+    public bool AutoUpdate { get; init; } = true;
     public string LastModule { get; init; } = "dashboard";
     public bool MinimizeOnClose { get; init; }
     public string PresentMonPath { get; init; } = "";

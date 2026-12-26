@@ -32,7 +32,7 @@ public sealed partial class MainWindow : Window
 
         var tray = _tray = new TrayIcon(WinRT.Interop.WindowNative.GetWindowHandle(this),
             () => { AppWindow.Show(); if (AppWindow.Presenter is OverlappedPresenter w) w.Restore(); Activate(); },
-            () => { _exiting = true; Close(); }, ToggleOverlay);
+            () => { _exiting = true; Close(); }, OnHotkey);
         AppWindow.Closing += (_, e) =>
         {
             if (_exiting || !_settings.MinimizeOnClose) return;
@@ -47,7 +47,10 @@ public sealed partial class MainWindow : Window
         BuildMenu();
         // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran
         Root.SizeChanged += (_, e) => PagePanel.Width = Math.Max(e.NewSize.Width, 320);
-        Root.Loaded += async (_, _) => { Drift.Begin(); await CheckUpdateAsync(false); };
+        Root.Loaded += async (_, _) => { if (_settings.Animations) Drift.Begin();
+            ApplyHotkeys();
+            if (_settings.StartHidden && _tray?.Added == true) AppWindow.Hide();
+            if (_settings.AutoUpdate) await CheckUpdateAsync(false); };
 
         var last = "dashboard";
         try { _settings = _store.Load(); last = _settings.LastModule; _timer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.RefreshSeconds, 1, 30)); }

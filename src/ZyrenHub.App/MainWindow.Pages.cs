@@ -9,45 +9,62 @@ namespace ZyrenHub.App;
 
 public sealed partial class MainWindow
 {
+    private int _settingsTab;
+
     private void ShowSettings()
     {
-        var general = Section("OGÓLNE");
-        using var run = Registry.CurrentUser.OpenSubKey(RunKey);
+        Body.Children.Add(Segmented(["Ogólne", "Skróty klawiszowe", "Czujniki i alerty", "Aplikacja"], _settingsTab, i => { _settingsTab = i; Body.Children.Clear(); ShowSettings(); }));
+        ((FrameworkElement)Body.Children[0]).HorizontalAlignment = HorizontalAlignment.Left;
         void Add(StackPanel s, string title, bool value, Action<bool> changed) => Row(s, title, Switch(title, value, changed));
-        Add(general, "Uruchamiaj razem z Windows", run?.GetValue("ZyrenHub") is not null, on =>
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (on) key.SetValue("ZyrenHub", $"\"{Environment.ProcessPath}\"");
-            else key.DeleteValue("ZyrenHub", false);
-        });
-        Add(general, "Zamknięcie okna chowa do zasobnika", _settings.MinimizeOnClose, on => Save(_settings with { MinimizeOnClose = on }));
-        Add(general, "Powiadomienia o wysokiej temperaturze", _settings.Notifications, on => Save(_settings with { Notifications = on }));
-        Add(general, "Temperatury w °F", _settings.Fahrenheit, on => Save(_settings with { Fahrenheit = on }));
 
-        var look = Section("WYGLĄD I ODŚWIEŻANIE");
-        var accents = Personalization.Accents.Select(a => a.Name).ToList();
-        Row(look, "Kolor (po ponownym uruchomieniu)", Segmented(accents, accents.IndexOf(Personalization.Find(_settings.Accent).Name),
-            i => Save(_settings with { Accent = accents[i] })));
-        int[] seconds = [1, 2, 5];
-        Row(look, "Odczyt czujników", Segmented(["1 s", "2 s", "5 s"], Array.IndexOf(seconds, _settings.RefreshSeconds), i =>
+        if (_settingsTab == 0)
         {
-            Save(_settings with { RefreshSeconds = seconds[i] });
-            _timer.Interval = TimeSpan.FromSeconds(seconds[i]);
-        }));
-
-        var version = typeof(App).Assembly.GetName().Version!;
-        var app = Section("APLIKACJA");
-        var check = new Button { Content = "Sprawdź" };
-        check.Click += async (_, _) => await CheckUpdateAsync(true);
-        Row(app, $"Wersja {version.ToString(3)}", check);
-        var confirmed = false;
-        var delete = new Button { Content = "Usuń" };
-        delete.Click += (_, _) =>
+            var start = Section("URUCHAMIANIE");
+            using var run = Registry.CurrentUser.OpenSubKey(RunKey);
+            Add(start, "Uruchamiaj razem z Windows", run?.GetValue("ZyrenHub") is not null, on =>
+            {
+                using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+                if (on) key.SetValue("ZyrenHub", $"\"{Environment.ProcessPath}\"");
+                else key.DeleteValue("ZyrenHub", false);
+            });
+            Add(start, "Startuj schowana w zasobniku", _settings.StartHidden, on => Save(_settings with { StartHidden = on }));
+            Add(start, "Zamknięcie okna chowa do zasobnika", _settings.MinimizeOnClose, on => Save(_settings with { MinimizeOnClose = on }));
+            Add(Section("WYGLĄD"), "Ruchome tło", _settings.Animations, on =>
+            {
+                Save(_settings with { Animations = on });
+                if (on) Drift.Begin(); else Drift.Stop();
+            });
+        }
+        else if (_settingsTab == 1) ShowHotkeys();
+        else if (_settingsTab == 2)
         {
-            if (!confirmed) { confirmed = true; delete.Content = "Na pewno? Kliknij ponownie"; }
-            else if (_db is not null) { _db.DeleteHistory(); delete.IsEnabled = false; delete.Content = "Usunięto"; }
-        };
-        Row(app, "Historia gier i benchmarków", delete);
+            var sensors = Section("CZUJNIKI");
+            int[] seconds = [1, 2, 5];
+            Row(sensors, "Częstotliwość odczytu", Segmented(["1 s", "2 s", "5 s"], Array.IndexOf(seconds, _settings.RefreshSeconds), i =>
+            {
+                Save(_settings with { RefreshSeconds = seconds[i] });
+                _timer.Interval = TimeSpan.FromSeconds(seconds[i]);
+            }));
+            Add(sensors, "Temperatury w °F", _settings.Fahrenheit, on => Save(_settings with { Fahrenheit = on }));
+            Add(Section("ALERTY"), "Powiadomienia o wysokiej temperaturze", _settings.Notifications, on => Save(_settings with { Notifications = on }));
+        }
+        else
+        {
+            var version = typeof(App).Assembly.GetName().Version!;
+            var app = Section("AKTUALIZACJE");
+            Add(app, "Aktualizuj automatycznie przy starcie", _settings.AutoUpdate, on => Save(_settings with { AutoUpdate = on }));
+            var check = new Button { Content = "Sprawdź" };
+            check.Click += async (_, _) => await CheckUpdateAsync(true);
+            Row(app, $"Wersja {version.ToString(3)}", check);
+            var confirmed = false;
+            var delete = new Button { Content = "Usuń" };
+            delete.Click += (_, _) =>
+            {
+                if (!confirmed) { confirmed = true; delete.Content = "Na pewno? Kliknij ponownie"; }
+                else if (_db is not null) { _db.DeleteHistory(); delete.IsEnabled = false; delete.Content = "Usunięto"; }
+            };
+            Row(Section("DANE"), "Historia gier i benchmarków", delete);
+        }
     }
 
     private void ShowBooster()

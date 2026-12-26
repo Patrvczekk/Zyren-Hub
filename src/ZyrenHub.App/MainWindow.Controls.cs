@@ -2,7 +2,6 @@ using System.Numerics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Shapes;
 using Serilog;
 
 namespace ZyrenHub.App;
@@ -13,7 +12,7 @@ public sealed partial class MainWindow
     private StackPanel Section(string title)
     {
         var rows = new StackPanel();
-        var box = new StackPanel { Spacing = 8, MaxWidth = 760, Width = 760, Tag = "section" };
+        var box = new StackPanel { Spacing = 8, Tag = "section" };
         box.Children.Add(Label(title, 12, 0.5));
         box.Children.Add(new Border { Style = (Style)Application.Current.Resources["GlassCard"], Padding = new Thickness(20, 6, 20, 6), Child = rows });
         Body.Children.Add(box);
@@ -35,16 +34,16 @@ public sealed partial class MainWindow
     private Button Switch(string title, bool value, Action<bool> changed)
     {
         var on = value;
-        var track = new Grid { Width = 52, Height = 32, CornerRadius = new CornerRadius(16) };
-        var thumb = new Ellipse { Width = 28, Height = 28, Fill = new SolidColorBrush(Microsoft.UI.Colors.White), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(2, 0, 0, 0), TranslationTransition = new Vector3Transition() };
+        var track = new Grid { Width = 64, Height = 29, CornerRadius = new CornerRadius(14.5) };
+        var thumb = new Border { Width = 39, Height = 25, CornerRadius = new CornerRadius(12.5), Background = new SolidColorBrush(Microsoft.UI.Colors.White), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(2, 0, 0, 0), TranslationTransition = new Vector3Transition() };
         track.Children.Add(thumb);
         void Draw()
         {
-            track.Background = on ? new SolidColorBrush(AccentColor) : Brush(70, 140, 135, 160);
-            thumb.Translation = new Vector3(on ? 20 : 0, 0, 0);
+            track.Background = on ? new SolidColorBrush(AccentColor) : Brush(110, 120, 115, 135);
+            thumb.Translation = new Vector3(on ? 21 : 0, 0, 0);
         }
         Draw();
-        var button = new Button { Content = track, Padding = new Thickness(0), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(0) };
+        var button = new Button { Content = track, Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, CornerRadius = new CornerRadius(14.5), BorderThickness = new Thickness(0) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{title}: przełącznik");
         button.Click += (_, _) =>
         {

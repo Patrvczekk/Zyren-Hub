@@ -23,6 +23,7 @@ public sealed partial class MainWindow
         _values.Clear();
         Scroller.ChangeView(null, 0, null, true);
         PageIn.Begin();
+        TintFromCover(game);
 
         var back = new Button { Content = "← Wszystkie gry" };
         back.Click += (_, _) => Navigate("library");
@@ -61,8 +62,10 @@ public sealed partial class MainWindow
         }
         var about = new StackPanel { Spacing = 8 };
         about.Children.Add(Label("O GRZE", 12, 0.55));
-        var text = Label("Wczytuję opis…", 15, 0.85);
+        var text = Label("", 15, 0.85);
         about.Children.Add(text);
+        var loading = Skeleton(3);
+        about.Children.Add(loading);
         about.Children.Add(Label($"Lokalizacja: {game.Path}", 12, 0.5));
         Body.Children.Add(new Border { Style = (Style)Application.Current.Resources["GlassCard"], Child = about });
 
@@ -100,5 +103,6 @@ public sealed partial class MainWindow
             text.Text = string.Join("\n", lines);
         }
         catch (Exception ex) { Log.Warning(ex, "Profil gry: {Game}", game.Name); text.Text = "Nie udało się pobrać opisu."; }
+        finally { about.Children.Remove(loading); }
     }
 }

@@ -56,6 +56,7 @@ public sealed partial class MainWindow : Window
         // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran
         Root.SizeChanged += (_, e) => PagePanel.Width = Math.Max(e.NewSize.Width, 320);
         Root.Loaded += async (_, _) => { if (_settings.Animations) Drift.Begin();
+            if (_settings.Animations && !_settings.StartHidden) ShowSplash();
             ApplyHotkeys();
             StartBatteryWidget();
             if (_settings.StartHidden && _tray?.Added == true) AppWindow.Hide();
@@ -74,6 +75,7 @@ public sealed partial class MainWindow : Window
         if (id == _page) return;
         var module = ModuleCatalog.Find(id);
         Highlight(id);
+        TintGlow(null);
         Subtitle.Text = Subtitles.GetValueOrDefault(id, "");
         Scroller.ChangeView(null, 0, null, true);
         PageIn.Begin();

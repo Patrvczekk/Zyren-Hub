@@ -35,6 +35,7 @@ public sealed partial class MainWindow
         _disks!.Text = s.Disks.Count == 0 ? "Brak odczytu." : string.Join("\n", s.Disks.Select(d => $"{d.Name}: {d.Used}"));
         _recent!.Text = GameSummary().Split('\n')[0];
         FillShelf();
+        FillContinue();
     }
 
     private static Border Card(UIElement child)
@@ -60,6 +61,9 @@ public sealed partial class MainWindow
         _root = new StackPanel { Spacing = 16 };
         _warn = Label("Brak temperatury CPU. Uruchom aplikację jako administrator w zakładce Sprzęt.", 13, 0.6);
         _root.Children.Add(_warn);
+        _continue = new Grid { Visibility = Visibility.Collapsed };
+        _continueKey = "";
+        _root.Children.Add(_continue);
         _grid = new Grid { ColumnSpacing = 16 };
         for (var i = 0; i < 3; i++) _grid.ColumnDefinitions.Add(new ColumnDefinition());
         _root.Children.Add(_grid);
@@ -155,7 +159,7 @@ public sealed partial class MainWindow
         if (tile.History.Count > HistoryLength) tile.History.RemoveAt(0);
 
         tile.Title.Text = title;
-        tile.Big.Text = load.ToString();
+        CountTo(tile.Big, percent, load.ToString()!);
         tile.Big.Foreground = percent >= 85 ? Brush(255, 255, 107, 129) : percent >= 60 ? Brush(255, 255, 196, 92) : Brush(255, 94, 230, 160);
         tile.Badge.Text = percent is double used ? $"▲ {100 - used:0} % zapasu" : "brak odczytu";
 

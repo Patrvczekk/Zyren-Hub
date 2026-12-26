@@ -110,6 +110,8 @@ public sealed partial class MainWindow
 
             var status = Label("Szukam… to może potrwać kilka minut.", 13, 0.7);
             updates.Children.Add(status);
+            var loading = Skeleton(3);
+            updates.Children.Add(loading);
             var found = await Task.Run(() =>
             {
                 dynamic session = Activator.CreateInstance(Type.GetTypeFromProgID("Microsoft.Update.Session")!)!;
@@ -122,6 +124,7 @@ public sealed partial class MainWindow
                 }
                 return list;
             });
+            updates.Children.Remove(loading);
             status.Text = found.Count == 0 ? "Windows Update nie ma nowych sterowników." : "Instalując, akceptujesz licencję sterownika.";
             foreach (var (title, update) in found)
                 Row(updates, title, Action("Zainstaluj", async button =>

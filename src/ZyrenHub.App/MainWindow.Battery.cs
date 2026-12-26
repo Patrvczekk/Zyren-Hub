@@ -23,8 +23,6 @@ public sealed partial class MainWindow
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindowEx(nint parent, nint after, string name, string? title);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Area area);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int cx, int cy, uint flags);
-    [DllImport("user32.dll")] private static extern nint SetParent(nint child, nint parent);
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetStyle(nint window, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern nint SetStyle(nint window, int index, nint value);
 
     private async void StartBatteryWidget()
@@ -113,12 +111,11 @@ public sealed partial class MainWindow
     private void CloseWidget()
     {
         if (_widget is null) return;
-        SetParent(WinRT.Interop.WindowNative.GetWindowHandle(_widget), 0);
         _widget.Close();
         _widget = null;
     }
 
-    // widżet jest osadzony w samym pasku zadań, tam gdzie Windows pokazuje pogodę
+    // widżet leży na pasku zadań, tam gdzie Windows pokazuje pogodę
     private void DrawWidget()
     {
         if (!_settings.BatteryWidget || _batteries.Count == 0) { CloseWidget(); return; }
@@ -129,6 +126,7 @@ public sealed partial class MainWindow
         {
             _widget = new Window();
             var presenter = OverlappedPresenter.CreateForContextMenu();
+            presenter.IsAlwaysOnTop = true;
             _widget.AppWindow.SetPresenter(presenter);
             _widget.AppWindow.IsShownInSwitchers = false;
         }
@@ -157,13 +155,17 @@ public sealed partial class MainWindow
         if (explorer?.GetValue("TaskbarAl") is 0
             && FindWindowEx(taskbar, 0, "TrayNotifyWnd", null) is var notify && notify != 0 && GetWindowRect(notify, out var tray))
             x = tray.Left - bar.Left - width - 8;
+        // -8 = GWLP_HWNDPARENT (właściciel): okno należące do paska nie chowa się pod nim po kliknięciu
         if (created)
         {
-            const long popup = 0x80000000, child = 0x40000000;
-            SetStyle(handle, -16, (nint)(((long)GetStyle(handle, -16) & ~popup) | child));
-            SetParent(handle, taskbar);
+            SetStyle(handle, -8, taskbar);
+            var round = 2;
+            DwmSetWindowAttribute(handle, 33, ref round, sizeof(int));
         }
+        var left = bar.Left + x;
+        var top = bar.Top + (bar.Bottom - bar.Top - height) / 2;
         _widget.AppWindow.Show(false);
-        SetWindowPos(handle, 0, x, (bar.Bottom - bar.Top - height) / 2, width, height, 0x10 | 0x40);
+        var placed = SetWindowPos(handle, -1, left, top, width, height, 0x10 | 0x40);
+        if (created) Log.Information("Widżet baterii: {Left},{Top} {Width}x{Height}, ustawiony: {Placed}", left, top, width, height, placed);
     }
 }

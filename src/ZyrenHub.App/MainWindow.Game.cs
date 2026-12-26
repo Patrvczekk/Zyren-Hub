@@ -28,11 +28,23 @@ public sealed partial class MainWindow
         back.Click += (_, _) => Navigate("library");
         Body.Children.Add(back);
 
-        var hero = new Grid { Height = 380, MaxWidth = 1400, CornerRadius = new CornerRadius(24), Background = Brush(70, 109, 63, 217) };
-        Body.Children.Add(hero);
+        // grafika po lewej, przycisk i liczby w kolumnie obok
+        var top = new Grid { ColumnSpacing = 16 };
+        top.ColumnDefinitions.Add(new ColumnDefinition());
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
+        var hero = new Grid { MinHeight = 300, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(24), Background = Brush(70, 109, 63, 217) };
+        var side = new StackPanel { Spacing = 12 };
+        Place(top, hero, 0);
+        Place(top, side, 1);
+        Body.Children.Add(top);
 
         var sessions = _db.Sessions().Where(s => s.GameId == game.Id).ToList();
-        var numbers = new Grid { ColumnSpacing = 16 };
+        if (Launch.Target(game) is { } target)
+        {
+            var play = new Button { Content = "▶  Graj", Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(0, 18, 0, 18), CornerRadius = new CornerRadius(24), FontSize = 20 };
+            play.Click += (_, _) => { try { OpenAsUser(target); } catch (Exception ex) { Log.Error(ex, "Nie uruchomiono {Game}", game.Name); play.Content = "Nie udało się uruchomić"; } };
+            side.Children.Add(play);
+        }
         var values = new[]
         {
             ("CZAS GRY", Time(new TimeSpan(sessions.Sum(s => (s.End - s.Start).Ticks)))),
@@ -40,22 +52,13 @@ public sealed partial class MainWindow
             ("OSTATNIO", sessions.Count == 0 ? "–" : sessions.Max(s => s.End).ToLocalTime().ToString("dd.MM.yyyy")),
             ("NAJDŁUŻSZA", sessions.Count == 0 ? "–" : Time(sessions.Max(s => s.End - s.Start))),
         };
-        for (var i = 0; i < values.Length; i++)
+        foreach (var (title, value) in values)
         {
-            numbers.ColumnDefinitions.Add(new ColumnDefinition());
-            var box = new StackPanel { Spacing = 6 };
-            box.Children.Add(Label(values[i].Item1, 12, 0.55));
-            box.Children.Add(Label(values[i].Item2, 24));
-            Place(numbers, Card(box), i);
+            var box = new StackPanel { Spacing = 2 };
+            box.Children.Add(Label(title, 11, 0.55));
+            box.Children.Add(Label(value, 20));
+            side.Children.Add(new Border { Style = (Style)Application.Current.Resources["GlassCard"], Padding = new Thickness(20, 12, 20, 12), Child = box });
         }
-
-        if (Launch.Target(game) is { } target)
-        {
-            var play = new Button { Content = "▶  Graj", Style = (Style)Application.Current.Resources["AccentButtonStyle"], Padding = new Thickness(48, 14, 48, 14), CornerRadius = new CornerRadius(24), FontSize = 18 };
-            play.Click += (_, _) => { try { OpenAsUser(target); } catch (Exception ex) { Log.Error(ex, "Nie uruchomiono {Game}", game.Name); play.Content = "Nie udało się uruchomić"; } };
-            Body.Children.Add(play);
-        }
-        Body.Children.Add(numbers);
         var about = new StackPanel { Spacing = 8 };
         about.Children.Add(Label("O GRZE", 12, 0.55));
         var text = Label("Wczytuję opis…", 15, 0.85);
@@ -78,6 +81,8 @@ public sealed partial class MainWindow
                         hero.Height = Math.Min(520, hero.ActualWidth * source.PixelHeight / source.PixelWidth);
                 }
                 image.ImageOpened += (_, _) => Fit();
+                // przyciemniona kopia w tle wypełnia boki, gdy grafika ma inne proporcje
+                hero.Children.Add(new Image { Stretch = Stretch.UniformToFill, Opacity = 0.3, Source = new BitmapImage(new Uri(art)) });
                 hero.SizeChanged += (_, e) => { if (e.NewSize.Width != e.PreviousSize.Width) Fit(); };
                 source.UriSource = new Uri(art);
                 hero.Children.Add(image);

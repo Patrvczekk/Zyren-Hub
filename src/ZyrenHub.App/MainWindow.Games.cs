@@ -110,7 +110,9 @@ public sealed partial class MainWindow
     private StackPanel GameTile(Game game, string time)
     {
         var tile = new StackPanel { Width = 180, Spacing = 6 };
-        tile.Children.Add(Art(game, 180, 270));
+        var cover = Art(game, 180, 270);
+        cover.Tapped += (_, _) => ShowGame(game);
+        tile.Children.Add(cover);
         tile.Children.Add(new TextBlock { Text = game.Name, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 15 });
         tile.Children.Add(new TextBlock { Text = time, FontSize = 12, Opacity = 0.55 });
 

@@ -1,6 +1,9 @@
 using System.Management;
+using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Win32;
 using Serilog;
 
 namespace ZyrenHub.App;
@@ -22,38 +25,65 @@ public sealed partial class MainWindow
         if (_hwTab == 1) ShowDrivers();
     }
 
+    private static Button Action(string text, Func<Button, Task> run)
+    {
+        var button = new Button { Content = text };
+        button.Click += async (_, _) =>
+        {
+            button.IsEnabled = false;
+            try { await run(button); }
+            catch (Exception ex) { Log.Error(ex, "Sterowniki: {Action}", text); button.Content = "Błąd, spróbuj ponownie"; }
+            button.IsEnabled = true;
+        };
+        return button;
+    }
+
+    private static Task<List<T>> Wmi<T>(string query, Func<ManagementBaseObject, T> map) => Task.Run(() =>
+    {
+        using var search = new ManagementObjectSearcher(query);
+        return search.Get().Cast<ManagementBaseObject>().Select(map).ToList();
+    });
+
     private async void ShowDrivers()
     {
         try
         {
-            var cards = Section("KARTA GRAFICZNA");
-            var broken = Section("URZĄDZENIA Z PROBLEMEM");
+            var graphics = Section("KARTA GRAFICZNA");
+            var board = Section("PŁYTA GŁÓWNA I BIOS");
+            var broken = Section("URZĄDZENIA WYMAGAJĄCE UWAGI");
             var updates = Section("AKTUALIZACJE Z WINDOWS UPDATE");
+
+            using (var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS"))
+            {
+                string V(string n) => key?.GetValue(n) as string ?? "brak";
+                var maker = V("BaseBoardManufacturer");
+                var model = V("BaseBoardProduct").Split('(')[0].Trim();
+                var url = maker.Contains("Micro-Star")
+                    ? $"https://www.msi.com/Motherboard/{model.Replace(' ', '-')}/support"
+                    : $"https://www.google.com/search?q={Uri.EscapeDataString($"{maker} {model} support BIOS drivers")}";
+                Row(board, $"{model}  ·  BIOS {V("BIOSVersion")} z {V("BIOSReleaseDate")}", Action("BIOS i sterowniki", _ => { OpenAsUser(url); return Task.CompletedTask; }));
+            }
+
+            foreach (var (name, version) in await Wmi("SELECT Name, DriverVersion FROM Win32_VideoController", o => ($"{o["Name"]}", $"{o["DriverVersion"]}")))
+                await AddGpuAsync(graphics, name, version);
+
+            var bad = await Wmi("SELECT Name, ConfigManagerErrorCode, PNPDeviceID FROM Win32_PnPEntity WHERE ConfigManagerErrorCode <> 0",
+                o => (Name: $"{o["Name"]}", Code: Convert.ToInt32(o["ConfigManagerErrorCode"]), Id: $"{o["PNPDeviceID"]}"));
+            if (bad.Count == 0) Row(broken, "Wszystkie urządzenia działają poprawnie", Label("✓", 16));
+            foreach (var device in bad)
+            {
+                var problem = device.Code switch { 22 => "wyłączone", 28 => "brak sterownika", _ => "sterownik nie działa" };
+                Row(broken, $"{device.Name}  ·  {problem}", Action("Znajdź sterownik", _ =>
+                {
+                    // katalog Microsoftu od razu z identyfikatorem tego urządzenia
+                    var hardware = string.Join("\\", device.Id.Split('\\').Take(2));
+                    OpenAsUser($"https://www.catalog.update.microsoft.com/Search.aspx?q={Uri.EscapeDataString(hardware.Split("&SUBSYS")[0])}");
+                    return Task.CompletedTask;
+                }));
+            }
+
             var status = Label("Szukam… to może potrwać kilka minut.", 13, 0.7);
             updates.Children.Add(status);
-
-            var info = await Task.Run(() =>
-            {
-                List<(string, string)> Query(string query, Func<ManagementBaseObject, (string, string)> map)
-                {
-                    using var search = new ManagementObjectSearcher(query);
-                    return search.Get().Cast<ManagementBaseObject>().Select(map).ToList();
-                }
-                return (Gpu: Query("SELECT Name, DriverVersion FROM Win32_VideoController", o => ($"{o["Name"]}", $"{o["DriverVersion"]}")),
-                    Bad: Query("SELECT Name, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE ConfigManagerErrorCode <> 0", o => ($"{o["Name"]}", $"kod {o["ConfigManagerErrorCode"]}")));
-            });
-
-            foreach (var (name, version) in info.Gpu)
-            {
-                var url = name.Contains("NVIDIA") ? "https://www.nvidia.com/drivers" : name.Contains("AMD") || name.Contains("Radeon")
-                    ? "https://www.amd.com/en/support" : "https://www.intel.com/content/www/us/en/download-center/home.html";
-                var open = new Button { Content = "Strona producenta" };
-                open.Click += (_, _) => OpenAsUser(url);
-                Row(cards, $"{name}  ·  sterownik {version}", open);
-            }
-            if (info.Bad.Count == 0) Row(broken, "Windows nie zgłasza problemów z urządzeniami", Label("✓", 16));
-            foreach (var (name, code) in info.Bad) Row(broken, name, Label(code, 13, 0.6));
-
             var found = await Task.Run(() =>
             {
                 dynamic session = Activator.CreateInstance(Type.GetTypeFromProgID("Microsoft.Update.Session")!)!;
@@ -66,26 +96,69 @@ public sealed partial class MainWindow
                 }
                 return list;
             });
-
             status.Text = found.Count == 0 ? "Windows Update nie ma nowych sterowników." : "Instalując, akceptujesz licencję sterownika.";
             foreach (var (title, update) in found)
-            {
-                var install = new Button { Content = "Zainstaluj" };
-                install.Click += async (_, _) =>
+                Row(updates, title, Action("Zainstaluj", async button =>
                 {
-                    install.IsEnabled = false;
-                    install.Content = "Instaluję…";
-                    try { install.Content = await Task.Run(() => Install(update)); }
-                    catch (Exception ex) { Log.Error(ex, "Sterownik: {Title}", title); install.Content = "Błąd"; install.IsEnabled = true; }
-                };
-                Row(updates, title, install);
-            }
+                    button.Content = "Instaluję…";
+                    button.Content = await Task.Run(() => Install(update));
+                }));
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Sprawdzanie sterowników");
-            Body.Children.Add(Label("Nie udało się sprawdzić sterowników. Szczegóły są w logu."));
+            Body.Children.Add(Label("Nie udało się sprawdzić wszystkich sterowników. Szczegóły są w logu."));
         }
+    }
+
+    private async Task AddGpuAsync(StackPanel section, string name, string windowsVersion)
+    {
+        if (!name.Contains("NVIDIA"))
+        {
+            var site = name.Contains("AMD") || name.Contains("Radeon") ? "https://www.amd.com/en/support/download/drivers.html"
+                : "https://www.intel.com/content/www/us/en/support/detect.html";
+            Row(section, $"{name}  ·  {windowsVersion}", Action("Strona producenta", _ => { OpenAsUser(site); return Task.CompletedTask; }));
+            return;
+        }
+        // 32.0.15.6109 oznacza wersję NVIDIA 561.09
+        var digits = windowsVersion.Replace(".", "");
+        var installed = digits.Length >= 5 ? digits[^5..].Insert(3, ".") : windowsVersion;
+        try
+        {
+            var list = XDocument.Parse(await CoverHttp.GetStringAsync("https://www.nvidia.com/Download/API/lookupValueSearch.aspx?TypeID=3"));
+            var model = name.Replace("NVIDIA ", "");
+            var card = list.Descendants("LookupValue").First(x => string.Equals((string?)x.Element("Name"), model, StringComparison.OrdinalIgnoreCase));
+            var query = $"https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php?func=DriverManualLookup&psid={(string?)card.Attribute("ParentID")}&pfid={(string?)card.Element("Value")}&osID=135&languageCode=1045&isWHQL=1&dch=1&upCRD=0&sort1=0&numberOfResults=1";
+            using var doc = JsonDocument.Parse(await CoverHttp.GetStringAsync(query));
+            var info = doc.RootElement.GetProperty("IDS")[0].GetProperty("downloadInfo");
+            var latest = info.GetProperty("Version").GetString()!;
+            var link = new Uri(Uri.UnescapeDataString(info.GetProperty("DownloadURL").GetString()!));
+            var newer = Version.Parse(latest) > Version.Parse(installed);
+            Row(section, $"{name}  ·  masz {installed}, najnowszy {latest}", newer
+                ? Action("Pobierz i zainstaluj", button => DownloadGpuAsync(link, button))
+                : Label("Aktualny ✓"));
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Wersja sterownika NVIDIA");
+            Row(section, $"{name}  ·  sterownik {installed}", Action("Strona NVIDIA", _ => { OpenAsUser("https://www.nvidia.com/drivers"); return Task.CompletedTask; }));
+        }
+    }
+
+    private static async Task DownloadGpuAsync(Uri link, Button button)
+    {
+        if (link.Scheme != "https" || !link.Host.EndsWith(".nvidia.com")) throw new InvalidOperationException("Nieznany adres sterownika");
+        button.Content = "Pobieram (ok. 900 MB)…";
+        // katalog aplikacji jest chroniony, więc nikt nie podmieni pliku przed uruchomieniem
+        var folder = Path.Combine(AppContext.BaseDirectory, "update");
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "nvidia.exe");
+        using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) })
+        await using (var source = await http.GetStreamAsync(link))
+        await using (var target = File.Create(file))
+            await source.CopyToAsync(target);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true });
+        button.Content = "Instalator uruchomiony";
     }
 
     private static string Install(object item)

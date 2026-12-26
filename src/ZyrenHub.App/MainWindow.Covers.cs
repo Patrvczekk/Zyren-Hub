@@ -40,9 +40,9 @@ public sealed partial class MainWindow
 
         // FiveM nie ma strony w Steam, więc dostaje okładkę GTA V
         var appId = game.Id.StartsWith("steam:") ? game.Id["steam:".Length..] : game.Name == "FiveM" ? "271590" : await SteamIdAsync(game.Name);
-        var url = appId is null ? null : await SteamArtAsync(appId);
+        var url = appId is null ? null : await SteamArtAsync(appId, "library_capsule_2x", "library_capsule", "header");
         if (url is null && game.Name.EndsWith(" Demo", StringComparison.OrdinalIgnoreCase)
-            && await SteamIdAsync(game.Name[..^5]) is { } full) url = await SteamArtAsync(full);
+            && await SteamIdAsync(game.Name[..^5]) is { } full) url = await SteamArtAsync(full, "library_capsule_2x", "library_capsule", "header");
         if (url is null) { Log.Information("Brak okładki: {Game}", game.Name); return null; }
 
         var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"zyren-{Guid.NewGuid():N}.jpg");
@@ -53,14 +53,14 @@ public sealed partial class MainWindow
     }
 
     // nowsze gry mają grafiki pod zmiennym adresem, więc pytamy o niego Steam
-    private static async Task<string?> SteamArtAsync(string appId)
+    private static async Task<string?> SteamArtAsync(string appId, params string[] keys)
     {
         if (!int.TryParse(appId, out var id)) return null;
         var query = JsonSerializer.Serialize(new { ids = new[] { new { appid = id } }, context = new { language = "english", country_code = "PL" }, data_request = new { include_assets = true } });
         using var doc = JsonDocument.Parse(await CoverHttp.GetStringAsync($"https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json={Uri.EscapeDataString(query)}"));
         if (!doc.RootElement.GetProperty("response").TryGetProperty("store_items", out var items) || items.GetArrayLength() == 0
             || !items[0].TryGetProperty("assets", out var assets) || !assets.TryGetProperty("asset_url_format", out var format)) return null;
-        foreach (var key in new[] { "library_capsule_2x", "library_capsule", "header" })
+        foreach (var key in keys)
             if (assets.TryGetProperty(key, out var file))
                 return "https://shared.akamai.steamstatic.com/store_item_assets/" + format.GetString()!.Replace("${FILENAME}", file.GetString());
         return null;

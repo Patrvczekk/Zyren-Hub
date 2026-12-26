@@ -96,7 +96,7 @@ public sealed partial class MainWindow
             var art = Art(game, 128, 184);
             var tile = new Button { Content = art, Padding = new Thickness(0), CornerRadius = new CornerRadius(16) };
             ToolTipService.SetToolTip(tile, game.Name);
-            tile.Click += (_, _) => Navigate("library");
+            tile.Click += (_, _) => { Navigate("library"); ShowGame(game); };
             Lift(tile, 0, -6);
             _shelf.Children.Add(tile);
         }

@@ -46,16 +46,18 @@ public sealed partial class MainWindow : Window
 
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
         BuildMenu();
-        var bar = AppWindow.TitleBar;
-        bar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
-        bar.ButtonForegroundColor = Windows.UI.Color.FromArgb(255, 220, 208, 255);
-        bar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(70, 139, 108, 255);
-        bar.ButtonHoverForegroundColor = Microsoft.UI.Colors.White;
+        // własne przyciski okna zamiast systemowych
+        var window = (OverlappedPresenter)AppWindow.Presenter;
+        window.SetBorderAndTitleBar(true, false);
+        MinButton.Click += (_, _) => window.Minimize();
+        MaxButton.Click += (_, _) => { if (window.State == OverlappedPresenterState.Maximized) window.Restore(); else window.Maximize(); };
+        CloseButton.Click += (_, _) => { if (_settings.MinimizeOnClose && _tray?.Added == true) AppWindow.Hide(); else Close(); };
+        Closed += (_, _) => { _widgetTimer.Stop(); _widget?.Close(); _trayMenu?.Close(); };
         // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran
         Root.SizeChanged += (_, e) => PagePanel.Width = Math.Max(e.NewSize.Width, 320);
         Root.Loaded += async (_, _) => { if (_settings.Animations) Drift.Begin();
             ApplyHotkeys();
+            StartBatteryWidget();
             if (_settings.StartHidden && _tray?.Added == true) AppWindow.Hide();
             if (_settings.AutoUpdate) await CheckUpdateAsync(false); };
 

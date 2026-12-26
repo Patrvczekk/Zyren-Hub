@@ -24,7 +24,7 @@
       <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#44402A9E" Offset="0"/><GradientStop Color="#00402A9E" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
       <Ellipse.RenderTransform><TranslateTransform x:Name="GlowB"/></Ellipse.RenderTransform>
     </Ellipse>
-    <Grid x:Name="TitleBar" Background="Transparent">
+    <Grid x:Name="TitleBar" Background="Transparent" Margin="0,0,150,0">
       <StackPanel Orientation="Horizontal" Spacing="10" Margin="20,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left">
         <Image Source="ms-appx:///Assets/logo.png" Width="24" Height="24"/>
         <TextBlock Text="ZYREN HUB" FontFamily="Bahnschrift" CharacterSpacing="240" FontSize="13" VerticalAlignment="Center"/>
@@ -32,6 +32,12 @@
       <Border Width="72" Height="5" CornerRadius="3" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#55B9A4FF"/>
       <Rectangle Height="1" VerticalAlignment="Bottom" Fill="#22B9A4FF"/>
     </Grid>
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
+      <Button x:Name="MinButton" Width="38" Height="38" Padding="0" CornerRadius="19" Content="—" AutomationProperties.Name="Minimalizuj"/>
+      <Button x:Name="MaxButton" Width="38" Height="38" Padding="0" CornerRadius="19" Content="▢" AutomationProperties.Name="Maksymalizuj"/>
+      <Button x:Name="CloseButton" Width="38" Height="38" Padding="0" CornerRadius="19" Content="✕" Background="#558B5CF6" AutomationProperties.Name="Zamknij"/>
+    </StackPanel>
+
     <Border Grid.Row="1" HorizontalAlignment="Center" Margin="0,4,0,12" Padding="6" Style="{StaticResource GlassCard}">
       <StackPanel x:Name="Menu" Orientation="Horizontal" Spacing="4"/>
     </Border>

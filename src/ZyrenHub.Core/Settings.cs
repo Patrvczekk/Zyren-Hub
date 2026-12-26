@@ -8,6 +8,7 @@ public sealed record AppSettings
 {
     public Dictionary<string, Hotkey> Hotkeys { get; init; } = new();
     public bool StartHidden { get; init; }
+    public bool BatteryWidget { get; init; } = true;
     public string[] HiddenGames { get; init; } = [];
     public bool Animations { get; init; } = true;
     public bool AutoUpdate { get; init; } = true;

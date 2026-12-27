@@ -45,7 +45,9 @@ var st = Stats.From([new("a", "g", t0, t0.AddHours(1)), new("b", "g", t0, t0.Add
 Check(st.Average.TotalHours == 2 && st.Longest.TotalHours == 3, "statystyki sesji");
 Check(Stats.From([], t0).Total == TimeSpan.Zero, "statystyki bez danych");
 var ms = TimeSpan.FromMilliseconds(100);
-Check(Benchmarks.CpuMbPerSecond(ms) > 0 && Benchmarks.MemoryGbPerSecond(ms) > 0 && Benchmarks.DiskWriteMbPerSecond(dir, 4) > 0, "benchmarki działają");
+Check(Benchmarks.CpuMbPerSecond(ms) > 0, "benchmark procesora");
+Check(Benchmarks.MemoryGbPerSecond(ms) > 0, "benchmark pamięci");
+Check(Benchmarks.DiskWriteMbPerSecond(dir, 4) > 0, "benchmark dysku");
 
 var frame = DiscordPresence.Frame(1, new { a = 1 });
 Check(frame[0] == 1 && frame[4] == frame.Length - 8, "ramka Discorda");

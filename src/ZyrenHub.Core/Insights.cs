@@ -46,7 +46,8 @@ public static class Benchmarks
         Parallel.For(0, Environment.ProcessorCount, _ =>
         {
             var data = new byte[1 << 20];
-            while (clock.Elapsed < duration) { SHA256.HashData(data); Interlocked.Increment(ref blocks); }
+            // co najmniej jeden blok, także gdy wątek ruszy z opóźnieniem
+            do { SHA256.HashData(data); Interlocked.Increment(ref blocks); } while (clock.Elapsed < duration);
         });
         return blocks / clock.Elapsed.TotalSeconds;
     }
@@ -57,7 +58,7 @@ public static class Benchmarks
         var b = new byte[64 << 20];
         long copies = 0;
         var clock = Stopwatch.StartNew();
-        while (clock.Elapsed < duration) { a.CopyTo(b, 0); copies++; }
+        do { a.CopyTo(b, 0); copies++; } while (clock.Elapsed < duration);
         return copies * 64 / 1024.0 / clock.Elapsed.TotalSeconds;
     }
 

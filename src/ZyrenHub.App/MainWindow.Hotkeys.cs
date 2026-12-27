@@ -17,11 +17,13 @@ public sealed partial class MainWindow
         ("library", "Otwórz Gry", "Otwiera bibliotekę z okładkami.", 'G'),
         ("booster", "Otwórz Boost", "Otwiera ustawienia przed rozgrywką.", 'B'),
         ("overlay", "Nakładka w grze", "Włącza i wyłącza statystyki na ekranie.", 'O'),
+        ("search", "Szybkie wyszukiwanie", "Małe okno do uruchamiania gier. W aplikacji działa też Ctrl + K.", 'K'),
+        ("clicker", "Autoklikacz", "Włącza i wyłącza klikanie.", 0x75),
     ];
     private readonly HashSet<string> _taken = new();
 
     private Hotkey HotkeyFor(string id) =>
-        _settings.Hotkeys.GetValueOrDefault(id) ?? new Hotkey(true, 2 | 4, Shortcuts.First(s => s.Id == id).Key);
+        _settings.Hotkeys.GetValueOrDefault(id) ?? new Hotkey(true, id == "clicker" ? 0u : 2 | 4, Shortcuts.First(s => s.Id == id).Key);
 
     private void ApplyHotkeys()
     {
@@ -40,6 +42,8 @@ public sealed partial class MainWindow
         if (number < 1 || number > Shortcuts.Length) return;
         var id = Shortcuts[number - 1].Id;
         if (id == "overlay") { ToggleOverlay(); return; }
+        if (id == "search") { ShowSearch(); return; }
+        if (id == "clicker") { ToggleClicking(); return; }
         if (id == "show" && AppWindow.IsVisible) { AppWindow.Hide(); return; }
         AppWindow.Show();
         Activate();
@@ -81,7 +85,7 @@ public sealed partial class MainWindow
                 static bool Down(VirtualKey k) => InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(CoreVirtualKeyStates.Down);
                 var modifiers = (Down(VirtualKey.Menu) ? 1u : 0) | (Down(VirtualKey.Control) ? 2u : 0) | (Down(VirtualKey.Shift) ? 4u : 0);
                 // sam klawisz albo sam Shift zabrałby zwykłe pisanie
-                if ((modifiers & 3) == 0) { change.Content = "Dodaj Ctrl lub Alt"; return; }
+                if ((modifiers & 3) == 0 && !(e.Key >= VirtualKey.F1 && e.Key <= VirtualKey.F24)) { change.Content = "Dodaj Ctrl lub Alt"; return; }
                 SaveHotkey(id, new Hotkey(HotkeyFor(id).On, modifiers, (uint)e.Key));
                 Done();
             };

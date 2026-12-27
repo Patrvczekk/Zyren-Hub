@@ -8,6 +8,13 @@ public sealed record AppSettings
 {
     public Dictionary<string, Hotkey> Hotkeys { get; init; } = new();
     public bool StartHidden { get; init; }
+    public bool RememberPage { get; init; }
+    public string ClickButton { get; init; } = "left";
+    public bool ClickDouble { get; init; }
+    public bool ClickHold { get; init; }
+    public int ClickPerSecond { get; init; } = 10;
+    public int ClickLimit { get; init; }
+    public int[]? ClickPoint { get; init; }
     public bool BatteryWidget { get; init; } = true;
     public string[] HiddenGames { get; init; } = [];
     public bool Animations { get; init; } = true;

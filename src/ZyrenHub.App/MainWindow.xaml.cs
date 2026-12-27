@@ -58,13 +58,20 @@ public sealed partial class MainWindow : Window
         Root.Loaded += async (_, _) => { if (_settings.Animations) Drift.Begin();
             if (!(_settings.StartHidden && _tray?.Added == true)) { BringToFront(); ShowSplash(); }
             AppWindow.Changed += (_, e) => { if (e.DidVisibilityChange && AppWindow.IsVisible) { BringToFront(); ShowSplash(); } };
+            // po schowaniu do zasobnika wracamy na Pulpit, chyba że ostatnia strona ma być pamiętana
+            AppWindow.Changed += (_, e) => { if (e.DidVisibilityChange && !AppWindow.IsVisible && !_settings.RememberPage) Navigate("dashboard"); };
+            var search = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.K, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+            search.Invoked += (_, e) => { e.Handled = true; ShowSearch(); };
+            Root.KeyboardAccelerators.Add(search);
+            Root.KeyboardAcceleratorPlacementMode = Microsoft.UI.Xaml.Input.KeyboardAcceleratorPlacementMode.Hidden;
+            Closed += (_, _) => { StopClicking(); _search?.Close(); };
             ApplyHotkeys();
             StartBatteryWidget();
             if (_settings.StartHidden && _tray?.Added == true) AppWindow.Hide();
             if (_settings.AutoUpdate) await CheckUpdateAsync(false); };
 
         var last = "dashboard";
-        try { _settings = _store.Load(); last = _settings.LastModule; _timer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.RefreshSeconds, 1, 30)); }
+        try { _settings = _store.Load(); last = _settings.RememberPage ? _settings.LastModule : "dashboard"; _timer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.RefreshSeconds, 1, 30)); }
         catch (Exception ex) { Log.Warning(ex, "Nie wczytano ustawień"); }
         var id = ModuleCatalog.Find(last).Id;
         Navigate(id);
@@ -89,7 +96,9 @@ public sealed partial class MainWindow : Window
         // czujniki czytamy cały czas, żeby wykresy nie zaczynały się od nowa
         _timer.Start();
 
-        if (id == "statistics")
+        if (id == "clicker")
+            ShowClicker();
+        else if (id == "statistics")
         {
             ShowStatsPage();
         }

@@ -27,6 +27,7 @@ public sealed partial class MainWindow
                 if (on) key.SetValue("ZyrenHub", $"\"{Environment.ProcessPath}\"");
                 else key.DeleteValue("ZyrenHub", false);
             });
+            Add(start, "Otwieraj na ostatniej stronie", _settings.RememberPage, on => Save(_settings with { RememberPage = on }));
             Add(start, "Startuj schowana w zasobniku", _settings.StartHidden, on => Save(_settings with { StartHidden = on }));
             Add(start, "Zamknięcie okna chowa do zasobnika", _settings.MinimizeOnClose, on => Save(_settings with { MinimizeOnClose = on }));
             Add(Section("WYGLĄD"), "Ruchome tło", _settings.Animations, on =>

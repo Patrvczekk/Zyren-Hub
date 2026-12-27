@@ -35,6 +35,7 @@ public sealed partial class MainWindow
         _recent!.Text = GameSummary().Split('\n')[0];
         FillShelf();
         FillContinue();
+        FillWeek();
     }
 
     private static Border Card(UIElement child)
@@ -66,6 +67,10 @@ public sealed partial class MainWindow
         _grid = new Grid { ColumnSpacing = 16 };
         for (var i = 0; i < 3; i++) _grid.ColumnDefinitions.Add(new ColumnDefinition());
         _root.Children.Add(_grid);
+
+        _week = new Grid { Visibility = Visibility.Collapsed };
+        _weekKey = "";
+        _root.Children.Add(_week);
 
         var games = new StackPanel { Spacing = 14 };
         games.Children.Add(Label("TWOJE GRY", 13, 0.6));

@@ -16,10 +16,11 @@ public static class GameScanner
 
         AddEpic(games);
         AddGog(games);
+        AddRoblox(games);
 
         var steam = (Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam")?.GetValue("SteamPath") as string)?.Replace('/', '\\');
         var list = steam is null ? "" : Path.Combine(steam, "steamapps", "libraryfolders.vdf");
-        if (!File.Exists(list)) return games;
+        if (!File.Exists(list)) return WithOthers(games);
         foreach (var lib in Vdf.Values(File.ReadAllText(list), "path"))
         {
             var apps = Path.Combine(lib, "steamapps");
@@ -33,6 +34,56 @@ public static class GameScanner
                 if (id is null or "228980" || name is null || dir is null) continue;
                 games.Add(new($"steam:{id}", name, "Steam", Path.Combine(apps, "common", dir)));
             }
+        }
+        return WithOthers(games);
+    }
+
+    private static void AddRoblox(List<Game> games)
+    {
+        foreach (var root in new[] { Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ProgramFilesX86 })
+        {
+            var versions = Path.Combine(Environment.GetFolderPath(root), "Roblox", "Versions");
+            if (!Directory.Exists(versions)) continue;
+            games.Add(new("roblox", "Roblox", "Roblox", versions));
+            return;
+        }
+    }
+
+    // gry spoza Steam, Epic i GOG: z listy zainstalowanych programów i folderów Xbox
+    private static List<Game> WithOthers(List<Game> games)
+    {
+        string[] publishers = ["Riot Games", "Ubisoft", "Electronic Arts", "Blizzard", "Rockstar Games", "Mojang", "Wargaming", "miHoYo", "Cognosphere"];
+        string[] skip = ["launcher", "client", "connect", "social club", "battle.net", "ea app", "origin", "studio", "redistributable", "anti-cheat", "vanguard", "sdk"];
+        void Add(string name, string path)
+        {
+            path = path.Trim('"').TrimEnd('\\');
+            if (path.Length < 4 || !Directory.Exists(path)) return;
+            if (games.Any(g => g.Name.Equals(name, StringComparison.OrdinalIgnoreCase) || g.Path.TrimEnd('\\').Equals(path, StringComparison.OrdinalIgnoreCase))) return;
+            games.Add(new($"pc:{name.ToLowerInvariant()}", name, "Komputer", path));
+        }
+        foreach (var (hive, view) in new[] { (RegistryHive.LocalMachine, RegistryView.Registry64), (RegistryHive.LocalMachine, RegistryView.Registry32), (RegistryHive.CurrentUser, RegistryView.Registry64) })
+        {
+            using var root = RegistryKey.OpenBaseKey(hive, view);
+            using var uninstall = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+            foreach (var id in uninstall?.GetSubKeyNames() ?? [])
+            {
+                using var key = uninstall!.OpenSubKey(id);
+                var name = key?.GetValue("DisplayName") as string;
+                var path = key?.GetValue("InstallLocation") as string;
+                var publisher = key?.GetValue("Publisher") as string ?? "";
+                if (name is null || path is null) continue;
+                // Minecraft Launcher jest wyjątkiem, bo to przez niego się gra
+                if (name.StartsWith("Minecraft", StringComparison.OrdinalIgnoreCase)) { Add("Minecraft", path); continue; }
+                if (skip.Any(s => name.Contains(s, StringComparison.OrdinalIgnoreCase))) continue;
+                if (id.StartsWith("Uplay Install") || publishers.Any(p => publisher.Contains(p, StringComparison.OrdinalIgnoreCase))) Add(name, path);
+            }
+        }
+        foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
+        {
+            var xbox = Path.Combine(drive.Name, "XboxGames");
+            if (!Directory.Exists(xbox)) continue;
+            foreach (var folder in Directory.GetDirectories(xbox))
+                if (Path.GetFileName(folder) != "GameSave") Add(Path.GetFileName(folder), folder);
         }
         return games;
     }

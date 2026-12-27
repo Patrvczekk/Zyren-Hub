@@ -44,7 +44,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => tray.Dispose();
         StartTracking();
 
-        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "zyren.ico"));
         BuildMenu();
         // własne przyciski okna zamiast systemowych
         var chrome = (OverlappedPresenter)AppWindow.Presenter;
@@ -56,7 +56,8 @@ public sealed partial class MainWindow : Window
         // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran
         Root.SizeChanged += (_, e) => PagePanel.Width = Math.Max(e.NewSize.Width, 320);
         Root.Loaded += async (_, _) => { if (_settings.Animations) Drift.Begin();
-            if (_settings.Animations && !_settings.StartHidden) ShowSplash();
+            if (!(_settings.StartHidden && _tray?.Added == true)) { BringToFront(); ShowSplash(); }
+            AppWindow.Changed += (_, e) => { if (e.DidVisibilityChange && AppWindow.IsVisible) { BringToFront(); ShowSplash(); } };
             ApplyHotkeys();
             StartBatteryWidget();
             if (_settings.StartHidden && _tray?.Added == true) AppWindow.Hide();

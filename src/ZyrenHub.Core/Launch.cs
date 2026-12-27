@@ -7,6 +7,7 @@ public static class Launch
     {
         ["steam", var id] => $"steam://rungameid/{id}",
         ["epic", var id] => $"com.epicgames.launcher://apps/{id}?action=launch&silent=true",
+        ["roblox"] => "roblox://",
         ["fivem"] => g.Path.TrimEnd('\\') + @"\FiveM.exe",
         ["manual", _] => g.Path,
         _ => null

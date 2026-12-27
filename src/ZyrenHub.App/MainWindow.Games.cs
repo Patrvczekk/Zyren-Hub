@@ -117,20 +117,6 @@ public sealed partial class MainWindow
         tile.Children.Add(new TextBlock { Text = time, FontSize = 12, Opacity = 0.55 });
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        if (Launch.Target(game) is { } target)
-        {
-            var play = new Button { Content = "▶ Graj", Style = (Style)Application.Current.Resources["AccentButtonStyle"], CornerRadius = new CornerRadius(16) };
-            play.Click += (_, _) =>
-            {
-                try
-                {
-                    OpenAsUser(target);
-                }
-                catch (Exception ex) { Log.Error(ex, "Nie uruchomiono {Game}", game.Name); Set("launcherr", "Błąd", $"Nie udało się uruchomić: {game.Name}"); }
-            };
-            row.Children.Add(play);
-        }
-
         var menu = new MenuFlyout();
         void Item(string text, Action run)
         {

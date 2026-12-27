@@ -4,7 +4,7 @@
 [Setup]
 AppName=Zyren Hub
 AppVersion={#AppVersion}
-SetupIconFile=..\src\ZyrenHub.App\Assets\app.ico
+SetupIconFile=..\src\ZyrenHub.App\Assets\zyren.ico
 UninstallDisplayIcon={app}\ZyrenHub.App.exe
 CloseApplications=force
 DefaultDirName={autopf}\Zyren Hub
@@ -17,8 +17,8 @@ OutputBaseFilename=ZyrenHub-Setup
 [Files]
 Source: "..\src\ZyrenHub.App\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\*"; DestDir: "{app}"; Flags: recursesubdirs
 [Icons]
-Name: "{group}\Zyren Hub"; Filename: "{app}\ZyrenHub.App.exe"
-Name: "{autodesktop}\Zyren Hub"; Filename: "{app}\ZyrenHub.App.exe"
+Name: "{group}\Zyren Hub"; Filename: "{app}\ZyrenHub.App.exe"; IconFilename: "{app}\Assets\zyren.ico"
+Name: "{autodesktop}\Zyren Hub"; Filename: "{app}\ZyrenHub.App.exe"; IconFilename: "{app}\Assets\zyren.ico"
 [Run]
 Filename: "{cmd}"; Parameters: "/c winget install --id namazso.PawnIO -e --silent --accept-package-agreements --accept-source-agreements"; Flags: runhidden waituntilterminated; StatusMsg: "Instaluję sterownik czujników PawnIO..."
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$a=New-ScheduledTaskAction -Execute '{app}\ZyrenHub.App.exe' -Argument '--zadanie'; $p=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest; $s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0 -MultipleInstances Parallel -Priority 4; Register-ScheduledTask -TaskName 'Zyren Hub' -Action $a -Principal $p -Settings $s -Force"""; Flags: runhidden waituntilterminated

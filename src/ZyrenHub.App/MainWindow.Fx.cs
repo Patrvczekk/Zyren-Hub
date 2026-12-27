@@ -53,7 +53,7 @@ public sealed partial class MainWindow
         banner.Children.Add(text);
 
         _continue.Children.Clear();
-        _continue.Children.Add(new Border { CornerRadius = new CornerRadius(24), Background = Brush(36, 139, 108, 255), BorderBrush = Brush(50, 185, 164, 255), BorderThickness = new Thickness(1), Child = banner });
+        _continue.Children.Add(new Border { CornerRadius = new CornerRadius(24), Background = Brush(255, 28, 23, 48), BorderBrush = Brush(50, 185, 164, 255), BorderThickness = new Thickness(1), Child = banner });
         _continue.Visibility = Visibility.Visible;
         LoadBanner(game, art);
     }
@@ -67,13 +67,26 @@ public sealed partial class MainWindow
             if (appId is null || await SteamArtAsync(appId, "library_hero", "header") is not { } url) return;
             var image = new Image { Height = 238, Stretch = Stretch.Uniform, Source = new BitmapImage(new Uri(url)) };
             art.Children.Add(image);
-            var shade = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0.5, 0) };
-            shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(255, 20, 15, 32), Offset = 0 });
-            shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 20, 15, 32), Offset = 1 });
+            var shade = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0.75, 0) };
+            shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(255, 28, 23, 48), Offset = 0 });
+            shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(150, 28, 23, 48), Offset = 0.45 });
+            shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 28, 23, 48), Offset = 1 });
             art.Children.Add(new Shapes.Rectangle { Fill = shade });
             image.ImageOpened += (_, _) => Animate(art, "Opacity", 0, 1, 500);
         }
         catch (Exception ex) { Log.Warning(ex, "Baner: {Game}", game.Name); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowPos")]
+    private static extern bool Raise(nint window, nint after, int x, int y, int cx, int cy, uint flags);
+
+    // chwilowe „zawsze na wierzchu” wyciąga okno przed inne, także przy starcie z zadania
+    private void BringToFront()
+    {
+        var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        Raise(handle, -1, 0, 0, 0, 0, 0x43);
+        Raise(handle, -2, 0, 0, 0, 0, 0x43);
+        Activate();
     }
 
     private Button PlayButton(Game game, string target)
@@ -125,23 +138,25 @@ public sealed partial class MainWindow
                 b += pixels[i] * weight; g += pixels[i + 1] * weight; r += pixels[i + 2] * weight; sum += weight;
             }
             if (_page == "game" && _tintGame == game.Id && sum > 0)
-                TintGlow(Windows.UI.Color.FromArgb(120, (byte)(r / sum), (byte)(g / sum), (byte)(b / sum)));
+                TintGlow(Windows.UI.Color.FromArgb(190, (byte)(r / sum), (byte)(g / sum), (byte)(b / sum)));
         }
         catch (Exception ex) { Log.Warning(ex, "Kolor okładki: {Game}", game.Name); }
     }
 
     private void TintGlow(Windows.UI.Color? color)
     {
-        var target = color ?? Windows.UI.Color.FromArgb(0x55, 0x6D, 0x3F, 0xD9);
-        var story = new Storyboard();
-        foreach (var (stop, value) in new[] { (Glow0, target), (Glow1, Windows.UI.Color.FromArgb(0, target.R, target.G, target.B)) })
+        static RadialGradientBrush Glow(Windows.UI.Color c)
         {
-            var animation = new ColorAnimation { To = value, Duration = new Duration(TimeSpan.FromMilliseconds(700)), EnableDependentAnimation = true };
-            Storyboard.SetTarget(animation, stop);
-            Storyboard.SetTargetProperty(animation, "Color");
-            story.Children.Add(animation);
+            var brush = new RadialGradientBrush();
+            brush.GradientStops.Add(new GradientStop { Color = c, Offset = 0 });
+            brush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, c.R, c.G, c.B), Offset = 1 });
+            return brush;
         }
-        story.Begin();
+        GlowTop.Fill = Glow(color ?? Windows.UI.Color.FromArgb(0x55, 0x6D, 0x3F, 0xD9));
+        GlowBottom.Fill = Glow(color ?? Windows.UI.Color.FromArgb(0x44, 0x40, 0x2A, 0x9E));
+        if (color is null) return;
+        Animate(GlowTop, "Opacity", 0, 1, 700);
+        Animate(GlowBottom, "Opacity", 0, 1, 700);
     }
 
     // procenty dochodzą do nowej wartości płynnie zamiast przeskakiwać
@@ -191,8 +206,12 @@ public sealed partial class MainWindow
     }
 
     // trzy wstęgi logo składają się, po czym ekran płynnie znika
-    private void ShowSplash()
+    private bool _splash;
+
+    private async void ShowSplash()
     {
+        if (_splash) return;
+        _splash = true;
         var overlay = new Grid { Background = Brush(255, 9, 7, 14) };
         Grid.SetRowSpan(overlay, 3);
         var canvas = new Canvas { Width = 1024, Height = 1024 };
@@ -228,8 +247,9 @@ public sealed partial class MainWindow
         }
         overlay.Children.Add(new Viewbox { Width = 220, Height = 220, Child = canvas });
         Root.Children.Add(overlay);
-        Move(overlay, "Opacity", 1, 0, 900, 300);
-        story.Completed += (_, _) => Root.Children.Remove(overlay);
-        overlay.Loaded += (_, _) => story.Begin();
+        Move(overlay, "Opacity", 1, 0, 1300, 350);
+        story.Completed += (_, _) => { Root.Children.Remove(overlay); _splash = false; };
+        await Task.Delay(350);
+        story.Begin();
     }
 }

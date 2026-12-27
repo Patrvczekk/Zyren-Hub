@@ -23,7 +23,7 @@ internal sealed class TrayIcon : IDisposable
     private Data Info() => new()
     {
         Size = Marshal.SizeOf<Data>(), Window = _window, Id = 1,
-        Flags = 1 | 2 | 4, CallbackMessage = Callback, Icon = LoadIcon(GetModuleHandle(null), 32512),
+        Flags = 1 | 2 | 4, CallbackMessage = Callback, Icon = LoadImage(0, System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "zyren.ico"), 1, 0, 0, 0x50),
         Tip = "Zyren Hub", Info = "", InfoTitle = ""
     };
 
@@ -86,6 +86,7 @@ internal sealed class TrayIcon : IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
     private delegate nint SubclassProc(nint window, uint message, nint w, nint l, nuint id, nuint refData);
 
+    [DllImport("user32.dll", EntryPoint = "LoadImageW", CharSet = CharSet.Unicode)] private static extern nint LoadImage(nint instance, string name, uint type, int cx, int cy, uint flags);
     [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandle(string? name);
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint window, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(nint window, int id);

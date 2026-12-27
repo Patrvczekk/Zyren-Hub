@@ -11,6 +11,7 @@ public partial class App : Application
     private static extern nint FindWindow(string? className, string title);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int command);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int cx, int cy, uint flags);
     public static string DataDir { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZyrenHub");
 
@@ -71,7 +72,9 @@ public partial class App : Application
         {
             // pokaż już działającą kopię zamiast uruchamiać drugą
             var existing = FindWindow(null, "Zyren Hub");
-            if (existing != 0) { ShowWindow(existing, 5); ShowWindow(existing, 9); SetForegroundWindow(existing); }
+            if (existing != 0) { ShowWindow(existing, 5); ShowWindow(existing, 9);
+                SetWindowPos(existing, -1, 0, 0, 0, 0, 0x43); SetWindowPos(existing, -2, 0, 0, 0, 0, 0x43);
+                SetForegroundWindow(existing); }
             Exit();
             return;
         }

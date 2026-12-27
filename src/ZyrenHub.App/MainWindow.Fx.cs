@@ -213,7 +213,8 @@ public sealed partial class MainWindow
         if (_splash) return;
         _splash = true;
         var overlay = new Grid { Background = Brush(255, 9, 7, 14) };
-        Grid.SetRowSpan(overlay, 3);
+        Grid.SetRowSpan(overlay, 2);
+        Grid.SetColumnSpan(overlay, 2);
         var canvas = new Canvas { Width = 1024, Height = 1024 };
         var parts = new (string Data, Windows.UI.Color Color, double From)[]
         {

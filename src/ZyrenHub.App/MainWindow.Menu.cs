@@ -72,31 +72,69 @@ public sealed partial class MainWindow
     }
 
     // górne menu w formie pigułek
+    // boczne menu w grupach, z kolorowymi ikonami jak w ustawieniach iPhone'a
     private void BuildMenu()
     {
-        foreach (var (id, title) in new[] { ("dashboard", "Pulpit"), ("library", "Gry"), ("friends", "Znajomi"), ("statistics", "Statystyki"), ("booster", "Boost"), ("clicker", "Klikacz"), ("hardware", "Sprzęt"), ("settings", "Ustawienia") })
+        Pill.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(320) };
+        Group("GŁÓWNE", ("dashboard", "Pulpit", 0xFF8B5CF6), ("library", "Gry", 0xFFEC4899), ("friends", "Znajomi", 0xFF22C55E));
+        Group("GRANIE", ("statistics", "Statystyki", 0xFFF59E0B), ("booster", "Boost", 0xFFEF4444), ("clicker", "Klikacz", 0xFF06B6D4));
+        Group("SYSTEM", ("hardware", "Sprzęt", 0xFF3B82F6), ("settings", "Ustawienia", 0xFF6B7280));
+        Menu.SizeChanged += (_, _) => MovePill();
+    }
+
+    private void Group(string title, params (string Id, string Title, uint Color)[] items)
+    {
+        Menu.Children.Add(new TextBlock { Text = title, FontSize = 11, CharacterSpacing = 100, Opacity = 0.45, Margin = new Thickness(12, Menu.Children.Count == 0 ? 6 : 18, 0, 4) });
+        foreach (var (id, text, color) in items)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            row.Children.Add(Icon(id));
-            row.Children.Add(new TextBlock { Text = title });
+            var glyph = (Viewbox)Icon(id);
+            ((Shapes.Path)glyph.Child).Stroke = Brush(255, 255, 255, 255);
+            glyph.Width = glyph.Height = 17;
+            var badge = new Border
+            {
+                Width = 30, Height = 30, CornerRadius = new CornerRadius(9), Child = glyph,
+                Background = Brush(255, (byte)(color >> 16), (byte)(color >> 8), (byte)color)
+            };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            row.Children.Add(badge);
+            row.Children.Add(new TextBlock { Text = text, FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
             var button = new Button
             {
-                Content = row, MinHeight = 40, Padding = new Thickness(20, 8, 20, 8), CornerRadius = new CornerRadius(16),
-                Background = Brush(0, 0, 0, 0), BorderBrush = Brush(0, 0, 0, 0)
+                Content = row, Height = 44, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(16),
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+                Background = Brush(0, 0, 0, 0), BorderThickness = new Thickness(0)
             };
             button.Click += (_, _) => Navigate(id);
+            Springy(button);
             _menu[id] = button;
             Menu.Children.Add(button);
         }
     }
 
+    // lekkie „wciśnięcie” jak w iOS
+    private static void Springy(FrameworkElement element)
+    {
+        element.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(160) };
+        element.SizeChanged += (_, e) => element.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+        void Release(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => element.Scale = Vector3.One;
+        element.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => element.Scale = new Vector3(0.95f, 0.95f, 1)), true);
+        element.AddHandler(UIElement.PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(Release), true);
+        element.PointerExited += Release;
+    }
+
+    private string _highlighted = "";
+
     private void Highlight(string id)
     {
-        var accent = AccentColor;
-        foreach (var (key, button) in _menu)
-        {
-            button.Background = key == id ? Brush(70, accent.R, accent.G, accent.B) : Brush(0, 0, 0, 0);
-            button.BorderBrush = key == id ? Brush(130, accent.R, accent.G, accent.B) : Brush(0, 0, 0, 0);
-        }
+        _highlighted = id;
+        MovePill();
+    }
+
+    // zaznaczenie płynnie przesuwa się do wybranej pozycji
+    private void MovePill()
+    {
+        if (!_menu.TryGetValue(_highlighted, out var button) || button.ActualHeight == 0) return;
+        var point = button.TransformToVisual(Menu).TransformPoint(new Windows.Foundation.Point(0, 0));
+        Pill.Translation = new Vector3(0, (float)point.Y, 0);
     }
 }

@@ -30,6 +30,7 @@ public sealed partial class MainWindow
             Add(start, "Otwieraj na ostatniej stronie", _settings.RememberPage, on => Save(_settings with { RememberPage = on }));
             Add(start, "Startuj schowana w zasobniku", _settings.StartHidden, on => Save(_settings with { StartHidden = on }));
             Add(start, "Zamknięcie okna chowa do zasobnika", _settings.MinimizeOnClose, on => Save(_settings with { MinimizeOnClose = on }));
+            Add(Section("PRYWATNOŚĆ"), "Pokazuj, w co gram", _settings.ShareActivity, on => Save(_settings with { ShareActivity = on }));
             Add(Section("WYGLĄD"), "Ruchome tło", _settings.Animations, on =>
             {
                 Save(_settings with { Animations = on });

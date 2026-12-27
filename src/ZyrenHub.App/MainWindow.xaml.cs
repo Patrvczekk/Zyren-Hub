@@ -54,7 +54,7 @@ public sealed partial class MainWindow : Window
         CloseButton.Click += (_, _) => { if (_settings.MinimizeOnClose && _tray?.Added == true) AppWindow.Hide(); else Close(); };
         Closed += (_, _) => { _widgetTimer.Stop(); _watch.Stop(); CloseWidget(); _trayMenu?.Close(); };
         // szerokość strony liczona z okna, żeby karty nie wychodziły poza ekran
-        Root.SizeChanged += (_, e) => PagePanel.Width = Math.Max(e.NewSize.Width, 320);
+        Root.SizeChanged += (_, e) => PagePanel.Width = Math.Max(e.NewSize.Width - 248, 320);
         Root.Loaded += async (_, _) => { if (_settings.Animations) Drift.Begin();
             if (!(_settings.StartHidden && _tray?.Added == true)) { BringToFront(); ShowSplash(); }
             AppWindow.Changed += (_, e) => { if (e.DidVisibilityChange && AppWindow.IsVisible) { BringToFront(); ShowSplash(); } };

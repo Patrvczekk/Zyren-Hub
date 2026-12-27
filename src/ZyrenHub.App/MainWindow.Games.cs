@@ -78,12 +78,6 @@ public sealed partial class MainWindow
         foreach (var g in _games.Where(g => !_settings.HiddenGames.Contains(g.Id)).OrderByDescending(g => _settings.Favorites.Contains(g.Id)).ThenBy(g => g.Name))
             wall.Children.Add(GameTile(g, totals.TryGetValue(g.Id, out var t) ? Time(t.Total) : "jeszcze nie grano"));
         Body.Children.Add(wall);
-        if (_settings.HiddenGames.Length > 0)
-        {
-            var restore = new Button { Content = $"Przywróć usunięte ({_settings.HiddenGames.Length})" };
-            restore.Click += (_, _) => { Save(_settings with { HiddenGames = [] }); ReloadLibrary(); };
-            Body.Children.Add(restore);
-        }
     }
 
     // przez Eksploratora, żeby gra nie dostała uprawnień administratora

@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, Tile> _tiles = new();
     private StackPanel? _root, _shelf;
     private Grid? _grid;
-    private TextBlock? _disks, _recent, _warn;
+    private TextBlock? _recent, _warn;
     private string? _cpuName;
     private double? _ramUsed, _ramFree;
     private string _shelfKey = "";
@@ -32,7 +32,6 @@ public sealed partial class MainWindow
         var gpu = new List<(string, string)> { ("Temperatura", Temp(s.GpuTemp)) };
         if (!_settings.HiddenTiles.Contains("vram")) gpu.Add(("VRAM", $"{s.VramUsed} z {s.VramTotal}"));
         ShowTile("gpu", s.GpuName ?? "Karta graficzna", s.GpuLoad, gpu);
-        _disks!.Text = s.Disks.Count == 0 ? "Brak odczytu." : string.Join("\n", s.Disks.Select(d => $"{d.Name}: {d.Used}"));
         _recent!.Text = GameSummary().Split('\n')[0];
         FillShelf();
         FillContinue();
@@ -79,12 +78,6 @@ public sealed partial class MainWindow
             VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
         });
         _root.Children.Add(new Border { Style = (Style)Application.Current.Resources["GlassCard"], Child = games });
-
-        var disks = new StackPanel { Spacing = 10 };
-        disks.Children.Add(Label("DYSKI", 13, 0.6));
-        _disks = Label("");
-        disks.Children.Add(_disks);
-        _root.Children.Add(Card(disks));
     }
 
     // półka z okładkami; budowana od nowa tylko po zmianie listy gier

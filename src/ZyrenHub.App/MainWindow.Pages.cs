@@ -67,7 +67,14 @@ public sealed partial class MainWindow
                 if (!confirmed) { confirmed = true; delete.Content = "Na pewno? Kliknij ponownie"; }
                 else if (_db is not null) { _db.DeleteHistory(); delete.IsEnabled = false; delete.Content = "Usunięto"; }
             };
-            Row(Section("DANE"), "Historia gier i benchmarków", delete);
+            var data = Section("DANE");
+            Row(data, "Historia gier i benchmarków", delete);
+            if (_settings.HiddenGames.Length > 0)
+            {
+                var restore = new Button { Content = "Przywróć" };
+                restore.Click += (_, _) => { Save(_settings with { HiddenGames = [] }); restore.IsEnabled = false; };
+                Row(data, $"Gry usunięte z biblioteki ({_settings.HiddenGames.Length})", restore);
+            }
         }
     }
 

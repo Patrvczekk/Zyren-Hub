@@ -72,7 +72,7 @@ public sealed partial class MainWindow
         try
         {
             var appId = game.Id.StartsWith("steam:") ? game.Id["steam:".Length..] : game.Name == "FiveM" ? "271590" : await SteamIdAsync(game.Name);
-            if (appId is null) { text.Text = "Brak opisu dla tej gry."; return; }
+            if (appId is null) { await ShowWikiAsync(game, hero, text); return; }
             if (await SteamArtAsync(appId, "library_hero_2x", "library_hero", "header") is { } art)
                 {
                 // wysokość liczona z proporcji grafiki, więc nic nie jest przycinane
@@ -92,7 +92,7 @@ public sealed partial class MainWindow
             }
             using var doc = JsonDocument.Parse(await CoverHttp.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={appId}&l=polish&cc=PL"));
             var entry = doc.RootElement.GetProperty(appId);
-            if (!entry.GetProperty("success").GetBoolean()) { text.Text = "Brak opisu dla tej gry."; return; }
+            if (!entry.GetProperty("success").GetBoolean()) { await ShowWikiAsync(game, hero, text); return; }
             var data = entry.GetProperty("data");
             var lines = new List<string> { WebUtility.HtmlDecode(data.GetProperty("short_description").GetString() ?? "") };
             if (data.TryGetProperty("genres", out var genres))
@@ -105,4 +105,15 @@ public sealed partial class MainWindow
         catch (Exception ex) { Log.Warning(ex, "Profil gry: {Game}", game.Name); text.Text = "Nie udało się pobrać opisu."; }
         finally { about.Children.Remove(loading); }
     }
+
+    private async Task ShowWikiAsync(Game game, Grid hero, TextBlock text)
+    {
+        var english = await WikiAsync(game.Name, "en");
+        var polish = await WikiAsync(game.Name, "pl");
+        var description = string.IsNullOrWhiteSpace(polish?.Text) ? english?.Text : polish?.Text;
+        text.Text = string.IsNullOrWhiteSpace(description) ? "Brak opisu dla tej gry." : description + "\n\nŹródło: Wikipedia";
+        if (english?.Image is { } url && hero.Children.Count == 0)
+            hero.Children.Add(new Image { Stretch = Stretch.Uniform, Margin = new Thickness(32), MaxHeight = 360, Source = new BitmapImage(new Uri(url)) });
+    }
+
 }

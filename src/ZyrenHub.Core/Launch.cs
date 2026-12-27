@@ -8,6 +8,7 @@ public static class Launch
         ["steam", var id] => $"steam://rungameid/{id}",
         ["epic", var id] => $"com.epicgames.launcher://apps/{id}?action=launch&silent=true",
         ["roblox"] => "roblox://",
+        ["pc", var name] when name.StartsWith("grand theft auto v") => Path.Combine(g.Path, "PlayGTAV.exe"),
         ["fivem"] => g.Path.TrimEnd('\\') + @"\FiveM.exe",
         ["manual", _] => g.Path,
         _ => null

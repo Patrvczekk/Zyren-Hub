@@ -45,6 +45,7 @@ var st = Stats.From([new("a", "g", t0, t0.AddHours(1)), new("b", "g", t0, t0.Add
 Check(st.Average.TotalHours == 2 && st.Longest.TotalHours == 3, "statystyki sesji");
 Check(Stats.From([], t0).Total == TimeSpan.Zero, "statystyki bez danych");
 var ms = TimeSpan.FromMilliseconds(100);
+Check(SocialClient.Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "wyzwanie PKCE");
 Check(Benchmarks.CpuMbPerSecond(ms) > 0, "benchmark procesora");
 Check(Benchmarks.MemoryGbPerSecond(ms) > 0, "benchmark pamięci");
 Check(Benchmarks.DiskWriteMbPerSecond(dir, 4) > 0, "benchmark dysku");

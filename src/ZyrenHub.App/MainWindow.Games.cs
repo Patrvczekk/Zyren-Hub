@@ -45,6 +45,8 @@ public sealed partial class MainWindow
                 });
                 await CheckTemperaturesAsync();
                 await ApplyGameProfileAsync(open.OrderByDescending(s => s.Start).FirstOrDefault());
+                var current = open.OrderByDescending(s => s.Start).FirstOrDefault();
+                _playing = current is null ? null : games.FirstOrDefault(g => g.Id == current.GameId)?.Name;
                 await UpdatePresenceAsync(open.OrderByDescending(s => s.Start).FirstOrDefault());
             }
             catch (Exception ex) { Log.Error(ex, "Błąd śledzenia sesji"); }

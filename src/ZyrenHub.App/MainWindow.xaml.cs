@@ -66,6 +66,7 @@ public sealed partial class MainWindow : Window
             Root.KeyboardAcceleratorPlacementMode = Microsoft.UI.Xaml.Input.KeyboardAcceleratorPlacementMode.Hidden;
             Closed += (_, _) => { StopClicking(); _search?.Close(); };
             ApplyHotkeys();
+            StartSocial();
             StartBatteryWidget();
             if (_settings.StartHidden && _tray?.Added == true) AppWindow.Hide();
             if (_settings.AutoUpdate) await CheckUpdateAsync(false); };
@@ -96,7 +97,9 @@ public sealed partial class MainWindow : Window
         // czujniki czytamy cały czas, żeby wykresy nie zaczynały się od nowa
         _timer.Start();
 
-        if (id == "clicker")
+        if (id == "friends")
+            ShowFriends();
+        else if (id == "clicker")
             ShowClicker();
         else if (id == "statistics")
         {

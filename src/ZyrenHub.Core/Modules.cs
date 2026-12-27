@@ -17,6 +17,7 @@ public static class ModuleCatalog
         new("tools", "Narzędzia", "\uE90F", 5),
         new("statistics", "Statystyki", "\uE9D2", 4),
         new("discord", "Discord", "\uE8BD", 6),
+        new("friends", "Znajomi", "\uE716", 9),
         new("clicker", "Autoklikacz", "\uE962", 8),
         new("settings", "Ustawienia", "\uE713", 1),
     ];

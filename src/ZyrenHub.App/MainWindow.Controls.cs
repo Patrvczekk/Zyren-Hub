@@ -18,6 +18,7 @@ public sealed partial class MainWindow
         ["Wyłącz efekty przezroczystości Windows"] = "Odrobinę odciąża grafikę, głównie na słabszych komputerach.",
         ["Plan"] = "Wyższa wydajność oznacza też większy pobór prądu.",
         ["Uruchamiaj razem z Windows"] = "Aplikacja włącza się po zalogowaniu.",
+        ["Pokazuj, w co gram"] = "Znajomi zobaczą nazwę uruchomionej gry.",
         ["Otwieraj na ostatniej stronie"] = "Gdy wyłączone, aplikacja zawsze otwiera się na Pulpicie.",
         ["Startuj schowana w zasobniku"] = "Po uruchomieniu widać tylko ikonę przy zegarze.",
         ["Zamknięcie okna chowa do zasobnika"] = "Liczenie czasu gry działa dalej po zamknięciu okna.",

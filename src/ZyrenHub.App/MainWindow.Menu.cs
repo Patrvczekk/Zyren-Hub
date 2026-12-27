@@ -15,6 +15,7 @@ public sealed partial class MainWindow
 
     private static readonly Dictionary<string, string> Icons = new()
     {
+        ["friends"] = "M5,8 A4,4 0 1 0 13,8 A4,4 0 1 0 5,8 M2,20 C2,13 16,13 16,20 M17,5 C21,6 21,11 17,12 M19,15 C22,16 22,18 22,20",
         ["clicker"] = "M5,3 L19,12 L13,13 L16,20 L13,21 L10,14 L5,18 Z",
         ["dashboard"] = "M3,11 L12,3 L21,11 M5,10 V21 H19 V10",
         ["performance"] = "M3,12 H7 L10,4 L14,20 L17,12 H21",
@@ -32,6 +33,7 @@ public sealed partial class MainWindow
 
     private static readonly Dictionary<string, string> Subtitles = new()
     {
+        ["friends"] = "Kto gra i w co, wiadomości",
         ["clicker"] = "Automatyczne klikanie pod skrótem klawiszowym",
         ["dashboard"] = "Najważniejsze informacje o komputerze na żywo",
         ["performance"] = "Pomiar FPS i płynności w grach",
@@ -72,7 +74,7 @@ public sealed partial class MainWindow
     // górne menu w formie pigułek
     private void BuildMenu()
     {
-        foreach (var (id, title) in new[] { ("dashboard", "Pulpit"), ("library", "Gry"), ("statistics", "Statystyki"), ("booster", "Boost"), ("clicker", "Klikacz"), ("hardware", "Sprzęt"), ("settings", "Ustawienia") })
+        foreach (var (id, title) in new[] { ("dashboard", "Pulpit"), ("library", "Gry"), ("friends", "Znajomi"), ("statistics", "Statystyki"), ("booster", "Boost"), ("clicker", "Klikacz"), ("hardware", "Sprzęt"), ("settings", "Ustawienia") })
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             row.Children.Add(Icon(id));

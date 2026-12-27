@@ -9,6 +9,7 @@ public sealed record AppSettings
     public Dictionary<string, Hotkey> Hotkeys { get; init; } = new();
     public bool StartHidden { get; init; }
     public bool RememberPage { get; init; }
+    public bool ShareActivity { get; init; } = true;
     public string ClickButton { get; init; } = "left";
     public bool ClickDouble { get; init; }
     public bool ClickHold { get; init; }

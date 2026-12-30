@@ -31,6 +31,14 @@ public sealed partial class MainWindow
             Add(start, "Startuj schowana w zasobniku", _settings.StartHidden, on => Save(_settings with { StartHidden = on }));
             Add(start, "Zamknięcie okna chowa do zasobnika", _settings.MinimizeOnClose, on => Save(_settings with { MinimizeOnClose = on }));
             Add(Section("PRYWATNOŚĆ"), "Pokazuj, w co gram", _settings.ShareActivity, on => Save(_settings with { ShareActivity = on }));
+            var backdrop = Section("TŁO");
+            Add(backdrop, "Tło z grafiki gry", _settings.GameBackdrop, on =>
+            {
+                Save(_settings with { GameBackdrop = on });
+                _ambient = "";
+                if (on && _dockGame is not null) SetAmbient(_dockGame);
+                else { AmbientA.Opacity = 0; AmbientB.Opacity = 0; }
+            });
             Add(Section("WYGLĄD"), "Ruchome tło", _settings.Animations, on =>
             {
                 Save(_settings with { Animations = on });

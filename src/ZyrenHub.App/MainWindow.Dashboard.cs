@@ -36,6 +36,7 @@ public sealed partial class MainWindow
         FillShelf();
         FillContinue();
         FillWeek();
+        UpdateDock();
     }
 
     private static Border Card(UIElement child)

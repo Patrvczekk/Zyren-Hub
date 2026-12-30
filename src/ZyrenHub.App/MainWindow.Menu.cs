@@ -72,41 +72,44 @@ public sealed partial class MainWindow
     }
 
     // górne menu w formie pigułek
-    // boczne menu w grupach, z kolorowymi ikonami jak w ustawieniach iPhone'a
+    private static readonly Windows.UI.Color Ink = Windows.UI.Color.FromArgb(255, 222, 219, 232), Dark = Windows.UI.Color.FromArgb(255, 22, 16, 36);
+    private readonly Dictionary<string, (Shapes.Path Icon, TextBlock Text)> _menuInk = new();
+
+    // jednobarwne menu; wybrana pozycja to jasna pigułka z ciemnym napisem
     private void BuildMenu()
     {
         Pill.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(320) };
-        Group("GŁÓWNE", ("dashboard", "Pulpit", 0xFF8B5CF6), ("library", "Gry", 0xFFEC4899), ("friends", "Znajomi", 0xFF22C55E));
-        Group("GRANIE", ("statistics", "Statystyki", 0xFFF59E0B), ("booster", "Boost", 0xFFEF4444), ("clicker", "Klikacz", 0xFF06B6D4));
-        Group("SYSTEM", ("hardware", "Sprzęt", 0xFF3B82F6), ("settings", "Ustawienia", 0xFF6B7280));
+        Group(("dashboard", "Pulpit"), ("library", "Gry"), ("friends", "Znajomi"));
+        Group(("statistics", "Statystyki"), ("booster", "Boost"), ("clicker", "Klikacz"));
+        Group(("hardware", "Sprzęt"), ("settings", "Ustawienia"));
         Menu.SizeChanged += (_, _) => MovePill();
     }
 
-    private void Group(string title, params (string Id, string Title, uint Color)[] items)
+    private void Group(params (string Id, string Title)[] items)
     {
-        Menu.Children.Add(new TextBlock { Text = title, FontSize = 11, CharacterSpacing = 100, Opacity = 0.45, Margin = new Thickness(12, Menu.Children.Count == 0 ? 6 : 18, 0, 4) });
-        foreach (var (id, text, color) in items)
+        if (Menu.Children.Count > 0)
+            Menu.Children.Add(new Shapes.Rectangle { Height = 1, Fill = Brush(28, 255, 255, 255), Margin = new Thickness(18, 10, 18, 10) });
+        foreach (var (id, title) in items)
         {
             var glyph = (Viewbox)Icon(id);
-            ((Shapes.Path)glyph.Child).Stroke = Brush(255, 255, 255, 255);
-            glyph.Width = glyph.Height = 17;
-            var badge = new Border
-            {
-                Width = 30, Height = 30, CornerRadius = new CornerRadius(9), Child = glyph,
-                Background = Brush(255, (byte)(color >> 16), (byte)(color >> 8), (byte)color)
-            };
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-            row.Children.Add(badge);
-            row.Children.Add(new TextBlock { Text = text, FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
+            var path = (Shapes.Path)glyph.Child;
+            path.Stroke = new SolidColorBrush(Ink);
+            path.StrokeThickness = 1.6;
+            glyph.Width = glyph.Height = 20;
+            var text = new TextBlock { Text = title, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Ink) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+            row.Children.Add(glyph);
+            row.Children.Add(text);
             var button = new Button
             {
-                Content = row, Height = 44, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(16),
+                Content = row, Height = 44, Padding = new Thickness(18, 0, 12, 0), CornerRadius = new CornerRadius(22),
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
                 Background = Brush(0, 0, 0, 0), BorderThickness = new Thickness(0)
             };
             button.Click += (_, _) => Navigate(id);
             Springy(button);
             _menu[id] = button;
+            _menuInk[id] = (path, text);
             Menu.Children.Add(button);
         }
     }
@@ -127,6 +130,13 @@ public sealed partial class MainWindow
     private void Highlight(string id)
     {
         _highlighted = id;
+        foreach (var (key, ink) in _menuInk)
+        {
+            var color = new SolidColorBrush(key == id ? Dark : Ink);
+            ink.Icon.Stroke = color;
+            ink.Text.Foreground = color;
+            ink.Text.FontWeight = key == id ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        }
         MovePill();
     }
 

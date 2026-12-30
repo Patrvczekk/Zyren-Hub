@@ -85,6 +85,7 @@ public sealed partial class MainWindow : Window
         var module = ModuleCatalog.Find(id);
         Highlight(id);
         TintGlow(null);
+        if (_dockGame is not null) SetAmbient(_dockGame);
         Subtitle.Text = Subtitles.GetValueOrDefault(id, "");
         Scroller.ChangeView(null, 0, null, true);
         PageIn.Begin();

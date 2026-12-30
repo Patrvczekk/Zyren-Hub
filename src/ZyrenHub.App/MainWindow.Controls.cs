@@ -22,6 +22,7 @@ public sealed partial class MainWindow
         ["Otwieraj na ostatniej stronie"] = "Gdy wyłączone, aplikacja zawsze otwiera się na Pulpicie.",
         ["Startuj schowana w zasobniku"] = "Po uruchomieniu widać tylko ikonę przy zegarze.",
         ["Zamknięcie okna chowa do zasobnika"] = "Liczenie czasu gry działa dalej po zamknięciu okna.",
+        ["Tło z grafiki gry"] = "Rozmyta okładka ostatniej lub oglądanej gry w tle aplikacji.",
         ["Ruchome tło"] = "Powoli przesuwająca się fioletowa poświata.",
         ["Częstotliwość odczytu"] = "Jak często odczytywane są czujniki.",
         ["Temperatury w °F"] = "Stopnie Fahrenheita zamiast Celsjusza.",

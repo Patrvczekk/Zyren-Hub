@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Default">
-      <SolidColorBrush x:Key="GlassFillBrush" Color="#11FFFFFF"/>
+      <SolidColorBrush x:Key="GlassFillBrush" Color="#8A100D1A"/>
       <SolidColorBrush x:Key="AppBackgroundBrush" Color="#EB07060C"/>
       <SolidColorBrush x:Key="ButtonBackground" Color="#1AFFFFFF"/><SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#268B6CFF"/><SolidColorBrush x:Key="ButtonBorderBrush" Color="#00FFFFFF"/><SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#99B9A4FF"/><SolidColorBrush x:Key="AccentButtonBackground" Color="#DCD0FF"/><SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#EDE7FF"/><SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#C4B2FF"/><SolidColorBrush x:Key="AccentButtonForeground" Color="#1A1230"/><SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#1A1230"/><SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#1A1230"/><SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#10FFFFFF"/><SolidColorBrush x:Key="ExpanderContentBackground" Color="#08FFFFFF"/><SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#33B9A4FF"/><SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#33B9A4FF"/>
       

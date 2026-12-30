@@ -25,6 +25,13 @@
       <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#44402A9E" Offset="0"/><GradientStop Color="#00402A9E" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
       <Ellipse.RenderTransform><TranslateTransform x:Name="GlowB"/></Ellipse.RenderTransform>
     </Ellipse>
+    <Grid Grid.RowSpan="2" Grid.ColumnSpan="2" IsHitTestVisible="False">
+      <Image x:Name="AmbientA" Stretch="UniformToFill" Opacity="0"/>
+      <Image x:Name="AmbientB" Stretch="UniformToFill" Opacity="0"/>
+      <Rectangle>
+        <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#5508060E" Offset="0"/><GradientStop Color="#E608060E" Offset="0.75"/></LinearGradientBrush></Rectangle.Fill>
+      </Rectangle>
+    </Grid>
     <Grid x:Name="TitleBar" Grid.ColumnSpan="2" Background="Transparent" Margin="0,0,150,0">
       <StackPanel Orientation="Horizontal" Spacing="10" Margin="20,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left">
         <Image Source="ms-appx:///Assets/logo.png" Width="24" Height="24"/>
@@ -39,14 +46,16 @@
       <Button x:Name="CloseButton" Width="38" Height="38" Padding="0" CornerRadius="19" Content="✕" Background="#558B5CF6" AutomationProperties.Name="Zamknij"/>
     </StackPanel>
 
-    <Border Grid.Row="1" Margin="14,4,0,14" CornerRadius="28" Padding="12" Background="#14FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1">
+    <Grid Grid.Row="1" Margin="14,4,4,14" RowSpacing="10">
+      <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <ScrollViewer VerticalScrollBarVisibility="Hidden">
         <Grid>
-          <Border x:Name="Pill" Height="44" CornerRadius="16" VerticalAlignment="Top" Background="#338B6CFF" IsHitTestVisible="False"/>
-          <StackPanel x:Name="Menu" Spacing="4"/>
+          <Border x:Name="Pill" Height="44" CornerRadius="22" VerticalAlignment="Top" Background="#F2F0FA" IsHitTestVisible="False"/>
+          <StackPanel x:Name="Menu" Spacing="2"/>
         </Grid>
       </ScrollViewer>
-    </Border>
+      <Border x:Name="Dock" Grid.Row="1" Visibility="Collapsed" CornerRadius="22" Padding="10" Background="#33000000" BorderBrush="#1FFFFFFF" BorderThickness="1"/>
+    </Grid>
     <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
       <StackPanel x:Name="PagePanel" Padding="32,8,32,32" Spacing="20" HorizontalAlignment="Left">
         <StackPanel.RenderTransform><TranslateTransform x:Name="PageShift"/></StackPanel.RenderTransform>

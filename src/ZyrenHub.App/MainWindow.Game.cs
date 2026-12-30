@@ -24,6 +24,7 @@ public sealed partial class MainWindow
         Scroller.ChangeView(null, 0, null, true);
         PageIn.Begin();
         TintFromCover(game);
+        SetAmbient(game);
 
         var back = new Button { Content = "← Wszystkie gry" };
         back.Click += (_, _) => Navigate("library");

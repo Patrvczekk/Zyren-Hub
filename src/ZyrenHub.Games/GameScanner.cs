@@ -85,7 +85,34 @@ public static class GameScanner
             foreach (var folder in Directory.GetDirectories(xbox))
                 if (Path.GetFileName(folder) != "GameSave") Add(Path.GetFileName(folder), folder);
         }
+        // foldery „Games” i „Gry” na dyskach
+        foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
+            foreach (var root in new[] { "Games", "Gry" }.Select(n => Path.Combine(drive.Name, n)).Where(Directory.Exists))
+                foreach (var folder in Directory.GetDirectories(root))
+                    if (HasExe(folder) && !games.Any(g => g.Path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)))
+                        Add(Path.GetFileName(folder), folder);
+        // pliki, które sam Windows (Game Bar) rozpoznał jako gry
+        using var store = Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children");
+        foreach (var id in store?.GetSubKeyNames() ?? [])
+        {
+            using var key = store!.OpenSubKey(id);
+            if (key?.GetValue("MatchedExeFullPath") is not string exe || !File.Exists(exe) || games.Any(g => g.Owns(exe))) continue;
+            if (exe.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase)) continue;
+            var file = Path.GetFileNameWithoutExtension(exe);
+            if (new[] { "chrome", "msedge", "firefox", "opera", "brave", "discord", "spotify", "obs64", "steam", "code" }.Contains(file.ToLowerInvariant())
+                || file.Contains("launcher", StringComparison.OrdinalIgnoreCase) || exe.Contains(@"\FiveM\") || exe.Contains(@"\Roblox\")) continue;
+            var product = FileVersionInfo.GetVersionInfo(exe).ProductName?.Trim();
+            var name = string.IsNullOrEmpty(product) || product.Length > 60 ? file : product;
+            if (!games.Any(g => g.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                games.Add(new($"pc:{name.ToLowerInvariant()}", name, "Komputer", exe));
+        }
         return games;
+    }
+
+    private static bool HasExe(string folder)
+    {
+        try { return Directory.EnumerateFiles(folder, "*.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true }).Any(); }
+        catch (IOException) { return false; }
     }
 
     private static void AddEpic(List<Game> games)

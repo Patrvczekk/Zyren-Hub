@@ -25,6 +25,7 @@ public sealed class SocialClient
     private DateTimeOffset _expires;
 
     public string RefreshToken { get; private set; } = "";
+    public string? Avatar { get; private set; }
     public string UserId { get; private set; } = "";
     public bool SignedIn => UserId != "";
     public event Action? TokenChanged;
@@ -111,6 +112,7 @@ public sealed class SocialClient
         }
         var me = profiles.GetValueOrDefault(UserId);
         var found = me.ValueKind == JsonValueKind.Object;
+        Avatar = found ? Text(me, "avatar") : null;
         return (found ? Text(me, "name") ?? "Gracz" : "Gracz", found ? Text(me, "code") ?? "" : "",
             friends.OrderByDescending(f => f.Online).ThenBy(f => f.Name).ToList());
     }

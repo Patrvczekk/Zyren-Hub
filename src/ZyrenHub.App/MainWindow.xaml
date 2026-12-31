@@ -54,7 +54,10 @@
           <StackPanel x:Name="Menu" Spacing="2"/>
         </Grid>
       </ScrollViewer>
-      <Border x:Name="Dock" Grid.Row="1" Visibility="Collapsed" CornerRadius="22" Padding="10" Background="#33000000" BorderBrush="#1FFFFFFF" BorderThickness="1"/>
+      <StackPanel Grid.Row="1" Spacing="8">
+      <Border x:Name="Dock" Visibility="Collapsed" CornerRadius="22" Padding="10" Background="#33000000" BorderBrush="#1FFFFFFF" BorderThickness="1"/>
+      <Border x:Name="Account" CornerRadius="22" Padding="6" Background="#33000000"/>
+      </StackPanel>
     </Grid>
     <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
       <StackPanel x:Name="PagePanel" Padding="32,8,32,32" Spacing="20" HorizontalAlignment="Left">

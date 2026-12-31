@@ -47,6 +47,8 @@ public sealed partial class MainWindow
         }
         catch (Exception ex) { Log.Warning(ex, "Nie przywrócono logowania"); }
         _socialTimer.Start();
+        UpdateAccount();
+        if (_social.SignedIn) await SocialAsync(LoadFriendsAsync);
         if (_social.SignedIn && _page == "friends") RebuildFriends();
     }
 
@@ -92,6 +94,7 @@ public sealed partial class MainWindow
             }
             listener.Close();
             BringToFront();
+            await SocialAsync(LoadFriendsAsync);
             if (_page == "friends") RebuildFriends();
         }
         catch (Exception ex)
@@ -109,83 +112,6 @@ public sealed partial class MainWindow
         ShowFriends();
     }
 
-    private void ShowFriends()
-    {
-        _friendList = null;
-        _friendStage = null;
-        _chatLines = null;
-        _chatWith = null;
-        _listDrawn = "";
-        if (!_social.SignedIn)
-        {
-            var box = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(40) };
-            box.Children.Add(Label("Graj razem ze znajomymi", 26));
-            box.Children.Add(Label("Zobacz, w co grają, i napisz do nich.", 14, 0.65));
-            var login = new Button { Content = "Zaloguj przez Discorda", Style = (Style)Application.Current.Resources["AccentButtonStyle"], CornerRadius = new CornerRadius(22), Padding = new Thickness(28, 12, 28, 12), HorizontalAlignment = HorizontalAlignment.Center };
-            login.Click += async (_, _) => await SignInAsync(login);
-            box.Children.Add(login);
-            Body.Children.Add(Card(box));
-            return;
-        }
-
-        var layout = new Grid { ColumnSpacing = 14, Height = Math.Max(460, Root.ActualHeight - 200) };
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
-        layout.ColumnDefinitions.Add(new ColumnDefinition());
-
-        // lewa kolumna: szukanie, lista w grupach, dodawanie
-        var side = new Grid { RowSpacing = 10 };
-        side.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        side.RowDefinitions.Add(new RowDefinition());
-        side.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _friendFilter = new TextBox { PlaceholderText = "Szukaj znajomych", MinWidth = 0, MaxWidth = 400, HorizontalAlignment = HorizontalAlignment.Stretch };
-        _friendFilter.TextChanged += (_, _) => DrawFriends();
-        Place(side, _friendFilter, 0);
-        _friendList = new StackPanel { Spacing = 2 };
-        Place(side, new ScrollViewer { Content = _friendList }, 0, 1);
-        Place(side, AddFriendButton(), 0, 2);
-        Place(layout, new Border { Style = (Style)Application.Current.Resources["GlassCard"], Padding = new Thickness(14), Child = side }, 0);
-
-        _friendStage = new Grid();
-        Place(layout, new Border { Style = (Style)Application.Current.Resources["GlassCard"], Padding = new Thickness(20), Child = _friendStage }, 1);
-        Body.Children.Add(layout);
-        ShowActivity();
-        _ = SocialAsync(LoadFriendsAsync);
-    }
-
-    private Button AddFriendButton()
-    {
-        var panel = new StackPanel { Spacing = 10, Width = 280 };
-        panel.Children.Add(Label("Twój kod", 12, 0.55));
-        var copy = new Button { Content = "Kopiuj kod", HorizontalAlignment = HorizontalAlignment.Stretch };
-        copy.Click += (_, _) => { CopyCode(); copy.Content = $"Skopiowano: {_myCode}"; };
-        panel.Children.Add(copy);
-        var code = new TextBox { PlaceholderText = "Kod znajomego", MinWidth = 0, MaxLength = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
-        panel.Children.Add(code);
-        var send = new Button { Content = "Wyślij zaproszenie", Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Stretch };
-        var note = Label("", 12, 0.7);
-        send.Click += async (_, _) =>
-        {
-            _socialNote = note;
-            if (await SocialAsync(async () => { await _social.AddFriendAsync(code.Text); await LoadFriendsAsync(); }))
-            {
-                code.Text = "";
-                note.Text = "Zaproszenie wysłane";
-            }
-        };
-        panel.Children.Add(send);
-        panel.Children.Add(note);
-        var logout = new Button { Content = "Wyloguj", HorizontalAlignment = HorizontalAlignment.Stretch };
-        logout.Click += async (_, _) =>
-        {
-            await SocialAsync(() => _social.HeartbeatAsync(null));
-            _social.SignOut();
-            _lastIncoming = -1;
-            RebuildFriends();
-        };
-        panel.Children.Add(logout);
-        return new Button { Content = "+  Dodaj znajomego", Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch, Flyout = new Flyout { Content = panel } };
-    }
-
     private void CopyCode()
     {
         var data = new DataPackage();
@@ -198,6 +124,7 @@ public sealed partial class MainWindow
         var (name, code, friends) = await _social.OverviewAsync();
         (_myName, _myCode, _friends) = (name, code, friends);
         DrawFriends();
+        UpdateAccount();
     }
 
     private static string Status(Friend f) => !f.Accepted ? (f.Incoming ? "chce Cię dodać" : "czeka na akceptację")
@@ -217,127 +144,6 @@ public sealed partial class MainWindow
             Fill = !friend.Online ? Brush(255, 110, 108, 120) : friend.Playing is { Length: > 0 } ? Brush(255, 155, 123, 247) : Brush(255, 70, 210, 130)
         });
         return box;
-    }
-
-    private void DrawFriends()
-    {
-        if (_friendList is null || _page != "friends") return;
-        var filter = _friendFilter?.Text.Trim() ?? "";
-        var key = $"{filter}|{_chatWith?.Id}|{string.Join("|", _friends.Select(f => $"{f.Id}{f.Name}{f.Online}{f.Playing}{f.Accepted}"))}";
-        if (key == _listDrawn) return;
-        var first = _listDrawn == "";
-        _listDrawn = key;
-        _friendList.Children.Clear();
-        var shown = _friends.Where(f => f.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)).ToList();
-        var index = 0;
-        foreach (var (title, members) in new[]
-        {
-            ("ZAPROSZENIA", shown.Where(f => !f.Accepted).ToList()),
-            ("W GRZE", shown.Where(f => f.Accepted && f.Online && f.Playing is { Length: > 0 }).ToList()),
-            ("ONLINE", shown.Where(f => f.Accepted && f.Online && f.Playing is not { Length: > 0 }).ToList()),
-            ("OFFLINE", shown.Where(f => f.Accepted && !f.Online).ToList()),
-        })
-        {
-            if (members.Count == 0) continue;
-            var header = Label($"{title}  {members.Count}", 11, 0.45);
-            header.Margin = new Thickness(8, 10, 0, 4);
-            _friendList.Children.Add(header);
-            foreach (var friend in members)
-            {
-                var row = FriendRow(friend);
-                _friendList.Children.Add(row);
-                if (first) Animate(row, "Opacity", 0, 1, 250 + 60 * index++);
-            }
-        }
-        if (_friends.Count == 0) _friendList.Children.Add(Label("Nie masz jeszcze znajomych.", 13, 0.55));
-        if (_chatWith is null) ShowActivity();
-        else if (_friends.FirstOrDefault(f => f.Id == _chatWith.Id) is { } current && _chatStatus is not null) _chatStatus.Text = Status(current);
-    }
-
-    private FrameworkElement FriendRow(Friend friend)
-    {
-        var row = new Grid { ColumnSpacing = 12 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Place(row, (FrameworkElement)Face(friend, 38), 0);
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(Label(friend.Name, 14, friend.Online || !friend.Accepted ? 1 : 0.55));
-        var line = Label(Status(friend), 12, 0.55);
-        line.TextWrapping = TextWrapping.NoWrap;
-        line.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.Children.Add(line);
-        Place(row, text, 1);
-        if (!friend.Accepted && friend.Incoming)
-        {
-            var accept = new Button { Content = "✓", Width = 36, Height = 36, Padding = new Thickness(0) };
-            accept.Click += async (_, _) => await SocialAsync(async () => { await _social.AcceptAsync(friend.Id); await LoadFriendsAsync(); });
-            Place(row, accept, 2);
-        }
-
-        var menu = new MenuFlyout();
-        var remove = new MenuFlyoutItem { Text = friend.Accepted ? "Usuń ze znajomych" : "Odrzuć zaproszenie" };
-        remove.Click += async (_, _) => await SocialAsync(async () =>
-        {
-            await _social.RemoveAsync(friend.Id);
-            if (_chatWith?.Id == friend.Id) _chatWith = null;
-            await LoadFriendsAsync();
-        });
-        menu.Items.Add(remove);
-        var button = new Button
-        {
-            Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(0), ContextFlyout = menu,
-            Background = _chatWith?.Id == friend.Id ? Brush(70, AccentColor.R, AccentColor.G, AccentColor.B) : Brush(0, 0, 0, 0)
-        };
-        button.Click += async (_, _) => { if (friend.Accepted) await OpenChatAsync(friend); };
-        Springy(button);
-        return button;
-    }
-
-    // prawa strona bez otwartego czatu: kto w co gra
-    private void ShowActivity()
-    {
-        if (_friendStage is null) return;
-        _chatLines = null;
-        _friendStage.Children.Clear();
-        _friendStage.RowDefinitions.Clear();
-        var panel = new StackPanel { Spacing = 16 };
-        panel.Children.Add(Label("Aktywność znajomych", 22));
-        var playing = _friends.Where(f => f.Accepted && f.Online && f.Playing is { Length: > 0 }).ToList();
-        if (playing.Count == 0)
-        {
-            var empty = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 70, 0, 0) };
-            var title = Label("Nikt teraz nie gra", 18);
-            var hint = Label(_myCode == "" ? "" : $"Zaproś kogoś swoim kodem {_myCode}", 13, 0.55);
-            title.HorizontalAlignment = hint.HorizontalAlignment = HorizontalAlignment.Center;
-            empty.Children.Add(title);
-            empty.Children.Add(hint);
-            var copy = new Button { Content = "Kopiuj kod", HorizontalAlignment = HorizontalAlignment.Center };
-            copy.Click += (_, _) => { CopyCode(); copy.Content = "Skopiowano"; };
-            empty.Children.Add(copy);
-            panel.Children.Add(empty);
-        }
-        else
-        {
-            var wall = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 196, ItemHeight = 340 };
-            foreach (var friend in playing)
-            {
-                var card = new StackPanel { Width = 180, Spacing = 8 };
-                card.Children.Add(Art(new Game("friend:" + friend.Playing!.ToLowerInvariant(), friend.Playing!, "", ""), 180, 260));
-                var who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                who.Children.Add(Face(friend, 28));
-                var name = Label(friend.Name, 14);
-                name.VerticalAlignment = VerticalAlignment.Center;
-                who.Children.Add(name);
-                card.Children.Add(who);
-                card.Tapped += async (_, _) => await OpenChatAsync(friend);
-                Lift(card, 0, -6);
-                wall.Children.Add(card);
-            }
-            panel.Children.Add(wall);
-        }
-        _friendStage.Children.Add(new ScrollViewer { Content = panel });
     }
 
     private async Task OpenChatAsync(Friend friend)
@@ -451,6 +257,7 @@ public sealed partial class MainWindow
         try
         {
             var tick = _socialTick++;
+            UpdateAccount();
             var open = _page == "friends" && AppWindow.IsVisible;
             if (open) await LoadChatAsync();
             if (open && tick % 3 == 0) await LoadFriendsAsync();

@@ -16,7 +16,7 @@ public sealed partial class MainWindow
     private Grid Art(Game game, double width, double height)
     {
         var art = new Grid { Width = width, Height = height, CornerRadius = new CornerRadius(16), Background = Brush(90, 109, 63, 217) };
-        art.Children.Add(new TextBlock { Text = game.Name, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12), VerticalAlignment = VerticalAlignment.Bottom, FontFamily = new FontFamily("Bahnschrift") });
+        art.Children.Add(new TextBlock { Text = width < 80 ? game.Name[..1] : game.Name, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(width < 80 ? 0 : 12), VerticalAlignment = width < 80 ? VerticalAlignment.Center : VerticalAlignment.Bottom, HorizontalAlignment = width < 80 ? HorizontalAlignment.Center : HorizontalAlignment.Left, FontFamily = new FontFamily("Bahnschrift") });
         LoadCover(game, art);
         return art;
     }
@@ -48,11 +48,21 @@ public sealed partial class MainWindow
         if (Covers.Find(game.Id, CoverDir, steam) is { } local) return local;
 
         // FiveM nie ma strony w Steam, więc dostaje okładkę GTA V
-        var appId = game.Id.StartsWith("steam:") ? game.Id["steam:".Length..] : game.Name == "FiveM" ? "271590" : await SteamIdAsync(game.Name);
-        var url = appId is null ? null : await SteamArtAsync(appId, "library_capsule_2x", "library_capsule", "header");
-        if (url is null && game.Name.EndsWith(" Demo", StringComparison.OrdinalIgnoreCase)
-            && await SteamIdAsync(game.Name[..^5]) is { } full) url = await SteamArtAsync(full, "library_capsule_2x", "library_capsule", "header");
-        url ??= (await WikiAsync(game.Name, "en"))?.Image;
+        // błąd jednego źródła nie może blokować następnego
+        async Task<string?> Try(Func<Task<string?>> source)
+        {
+            try { return await source(); }
+            catch (Exception ex) { Log.Warning(ex, "Źródło okładki: {Game}", game.Name); return null; }
+        }
+        async Task<string?> FromSteam(string title)
+        {
+            var appId = game.Id.StartsWith("steam:") ? game.Id["steam:".Length..] : title == "FiveM" ? "271590" : await SteamIdAsync(title);
+            return appId is null ? null : await SteamArtAsync(appId, "library_capsule_2x", "library_capsule", "header");
+        }
+        var name = game.Name.EndsWith(" Demo", StringComparison.OrdinalIgnoreCase) ? game.Name[..^5] : game.Name;
+        var url = await Try(() => FromSteam(game.Name))
+            ?? (name == game.Name ? null : await Try(() => FromSteam(name)))
+            ?? await Try(async () => (await WikiAsync(game.Name, "en"))?.Image);
         if (url is null) { Log.Information("Brak okładki: {Game}", game.Name); return null; }
 
         var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"zyren-{Guid.NewGuid():N}.jpg");
@@ -99,7 +109,7 @@ public sealed partial class MainWindow
     private static async Task<byte[]> DownloadAsync(string url)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.UserAgent.ParseAdd("ZyrenHub/0.2");
+        request.Headers.UserAgent.ParseAdd("ZyrenHub/0.2 (https://github.com/Patrvczekk/Zyren-Hub)");
         using var response = await CoverHttp.SendAsync(request);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsByteArrayAsync();
@@ -110,7 +120,7 @@ public sealed partial class MainWindow
     {
         var query = Uri.EscapeDataString($"{name} video game".Replace(" video game", language == "en" ? " video game" : " gra komputerowa"));
         var bytes = await DownloadAsync($"https://{language}.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch={query}&gsrlimit=5"
-            + "&prop=pageimages|extracts&piprop=thumbnail&pithumbsize=600&pilicense=any&exintro=1&explaintext=1&exlimit=max");
+            + "&prop=pageimages|extracts&piprop=thumbnail&pithumbsize=500&pilicense=any&exintro=1&explaintext=1&exlimit=max");
         using var doc = JsonDocument.Parse(bytes);
         if (!doc.RootElement.TryGetProperty("query", out var result)) return null;
         // tylko artykuł o tej samej nazwie, w kolejności wyników wyszukiwania

@@ -35,6 +35,8 @@ public sealed record AppSettings
     public bool Notifications { get; init; }
     public Dictionary<string, string> GamePlans { get; init; } = new();
     public string PreviousPlan { get; init; } = "";
+    public bool GameMode { get; init; }
+    public string[] BoostClose { get; init; } = [];
     public bool LightTheme { get; init; }
     public string UpdateRepo { get; init; } = "";
     public string DiscordAppId { get; init; } = "";

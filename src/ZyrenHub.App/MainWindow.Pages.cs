@@ -88,11 +88,11 @@ public sealed partial class MainWindow
         }
     }
 
-    private int _boostTab;
+    private int _boostTab = 4;
 
     private void ShowBooster()
     {
-        var tabs = Segmented(["Więcej FPS", "Autostart", "Procesy", "Zasilanie"], _boostTab, async i =>
+        var tabs = Segmented(["Więcej FPS", "Autostart", "Procesy", "Zasilanie", "Tryb gry"], _boostTab, async i =>
         {
             _boostTab = i; Body.Children.Clear(); _values.Clear(); ShowBooster(); await ShowPowerPlansAsync();
         });
@@ -101,6 +101,7 @@ public sealed partial class MainWindow
         if (_boostTab == 0) ShowFpsTweaks();
         else if (_boostTab == 1) ShowStartup();
         else if (_boostTab == 2) ShowProcesses();
+        else if (_boostTab == 4) ShowGameMode();
     }
 
     private void ShowProcesses()

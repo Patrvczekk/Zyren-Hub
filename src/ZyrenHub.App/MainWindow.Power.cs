@@ -57,7 +57,10 @@ public sealed partial class MainWindow
                 await PowerCfgAsync("/setactive", _settings.PreviousPlan);
                 Save(_settings with { PreviousPlan = "" });
             }
-            if (session is not null && _settings.GamePlans.TryGetValue(session.GameId, out var plan) && await ActivePlanAsync() is { } before)
+            // plan z profilu gry, a w trybie gry domyślnie „Wysoka wydajność”
+            var plan = session is null ? null : _settings.GamePlans.GetValueOrDefault(session.GameId)
+                ?? (_settings.GameMode ? "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c" : null);
+            if (plan is not null && await ActivePlanAsync() is { } before)
             {
                 Save(_settings with { PreviousPlan = before });
                 await PowerCfgAsync("/setactive", plan);

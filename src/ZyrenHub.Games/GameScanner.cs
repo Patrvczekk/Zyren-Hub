@@ -99,14 +99,39 @@ public static class GameScanner
             if (key?.GetValue("MatchedExeFullPath") is not string exe || !File.Exists(exe) || games.Any(g => g.Owns(exe))) continue;
             if (exe.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase)) continue;
             var file = Path.GetFileNameWithoutExtension(exe);
+            if (file.Equals("javaw", StringComparison.OrdinalIgnoreCase) || file.Equals("java", StringComparison.OrdinalIgnoreCase)) continue;
             if (new[] { "chrome", "msedge", "firefox", "opera", "brave", "discord", "spotify", "obs64", "steam", "code" }.Contains(file.ToLowerInvariant())
                 || file.Contains("launcher", StringComparison.OrdinalIgnoreCase) || exe.Contains(@"\FiveM\") || exe.Contains(@"\Roblox\")) continue;
             var product = FileVersionInfo.GetVersionInfo(exe).ProductName?.Trim();
-            var name = string.IsNullOrEmpty(product) || product.Length > 60 ? file : product;
+            var name = file.StartsWith("FortniteClient", StringComparison.OrdinalIgnoreCase) ? "Fortnite" : string.IsNullOrEmpty(product) || product.Length > 60 ? file : product;
             if (!games.Any(g => g.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 games.Add(new($"pc:{name.ToLowerInvariant()}", name, "Komputer", exe));
         }
+        AddDesktop(games);
         return games;
+    }
+
+    // skróty z pulpitu: nazwa gry bierze się z nazwy skrótu
+    private static void AddDesktop(List<Game> games)
+    {
+        if (Type.GetTypeFromProgID("WScript.Shell") is not { } type) return;
+        dynamic shell = Activator.CreateInstance(type)!;
+        string[] known = ["dawn", "minecraft", "lunar client", "badlion", "tlauncher", "fortnite", "valorant", "league of legends", "ragemp", "metin2", "osu!", "genshin"];
+        foreach (var desktop in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory })
+            foreach (var link in Directory.GetFiles(Environment.GetFolderPath(desktop), "*.lnk"))
+            {
+                try
+                {
+                    string exe = shell.CreateShortcut(link).TargetPath;
+                    var name = Path.GetFileNameWithoutExtension(link);
+                    if (!exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(exe)) continue;
+                    var looksLikeGame = known.Any(k => name.Contains(k, StringComparison.OrdinalIgnoreCase))
+                        || exe.Contains(@"\Games\", StringComparison.OrdinalIgnoreCase) || exe.Contains(@"\Gry\", StringComparison.OrdinalIgnoreCase);
+                    if (looksLikeGame && !games.Any(x => x.Owns(exe) || x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                        games.Add(new($"pc:{name.ToLowerInvariant()}", name, "Komputer", exe));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException) { }
+            }
     }
 
     private static bool HasExe(string folder)

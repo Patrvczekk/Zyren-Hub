@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -45,7 +46,17 @@ public sealed partial class MainWindow
     private static async Task<string?> FindCoverAsync(Game game)
     {
         var steam = (Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam")?.GetValue("SteamPath") as string)?.Replace('/', '\\');
+        // stara okładka FiveM (z GTA V) znika jeden raz
+        var marker = System.IO.Path.Combine(CoverDir, "fivem.v2");
+        if (game.Id == "fivem" && !File.Exists(marker))
+        {
+            if (Covers.Find(game.Id, CoverDir, null) is { } old) File.Delete(old);
+            Directory.CreateDirectory(CoverDir);
+            File.WriteAllText(marker, "");
+        }
         if (Covers.Find(game.Id, CoverDir, steam) is { } local) return local;
+        // te nie mają okładek w sklepach, więc bierzemy ich własną ikonę
+        if (game.Id is "fivem" or "roblox" || game.Name.StartsWith("Dawn", StringComparison.OrdinalIgnoreCase)) return await IconAsync(game);
 
         // FiveM nie ma strony w Steam, więc dostaje okładkę GTA V
         // błąd jednego źródła nie może blokować następnego
@@ -63,13 +74,32 @@ public sealed partial class MainWindow
         var url = await Try(() => FromSteam(game.Name))
             ?? (name == game.Name ? null : await Try(() => FromSteam(name)))
             ?? await Try(async () => (await WikiAsync(game.Name, "en"))?.Image);
-        if (url is null) { Log.Information("Brak okładki: {Game}", game.Name); return null; }
+        if (url is null) { Log.Information("Brak okładki: {Game}", game.Name); return await IconAsync(game); }
 
         var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"zyren-{Guid.NewGuid():N}.jpg");
         await File.WriteAllBytesAsync(temp, await DownloadAsync(url));
         Covers.Set(game.Id, CoverDir, temp);
         File.Delete(temp);
         return Covers.Find(game.Id, CoverDir, steam);
+    }
+
+    private static async Task<string?> IconAsync(Game game)
+    {
+        var exe = game.Id switch
+        {
+            "fivem" => System.IO.Path.Combine(game.Path, "FiveM.exe"),
+            "roblox" => Directory.EnumerateFiles(game.Path, "RobloxPlayerBeta.exe", SearchOption.AllDirectories).FirstOrDefault(),
+            _ => game.Path
+        };
+        if (exe is null || !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(exe)) return null;
+        var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(exe);
+        using var picture = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 256);
+        if (picture is null) return null;
+        var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"zyren-{Guid.NewGuid():N}.png");
+        using (var target = File.Create(temp)) await picture.AsStreamForRead().CopyToAsync(target);
+        Covers.Set(game.Id, CoverDir, temp);
+        File.Delete(temp);
+        return Covers.Find(game.Id, CoverDir, null);
     }
 
     // nowsze gry mają grafiki pod zmiennym adresem, więc pytamy o niego Steam

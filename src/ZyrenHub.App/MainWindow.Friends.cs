@@ -8,7 +8,6 @@ namespace ZyrenHub.App;
 public sealed partial class MainWindow
 {
     private int _friendTab;
-    private Grid? _friendHome;
 
     private void ShowFriends()
     {
@@ -28,54 +27,74 @@ public sealed partial class MainWindow
             return;
         }
 
-        _friendHome = new Grid { RowSpacing = 16 };
-        _friendHome.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _friendHome.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _friendHome.RowDefinitions.Add(new RowDefinition());
+        var layout = new Grid { ColumnSpacing = 14, Height = Math.Max(460, Root.ActualHeight - 200) };
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
+        layout.ColumnDefinitions.Add(new ColumnDefinition());
 
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        string[] names = ["Wszyscy", "Online", "Zaproszenia"];
-        for (var i = 0; i < names.Length; i++)
-        {
-            var index = i;
-            var tab = Chip(names[i], i == _friendTab);
-            tab.Click += (_, _) => { _friendTab = index; RebuildFriends(); };
-            tabs.Children.Add(tab);
-        }
-        Place(_friendHome, tabs, 0);
+        var side = new Grid { RowSpacing = 12 };
+        side.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        side.RowDefinitions.Add(new RowDefinition());
 
-        var bar = new Grid { ColumnSpacing = 10 };
-        bar.ColumnDefinitions.Add(new ColumnDefinition());
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _friendFilter = new TextBox { PlaceholderText = "Szukaj", CornerRadius = new CornerRadius(18) };
-        _friendFilter.TextChanged += (_, _) => DrawFriends();
-        var code = new TextBox { PlaceholderText = "Kod znajomego", MaxLength = 8, CornerRadius = new CornerRadius(18) };
-        var add = Chip("Dodaj", true);
-        _socialNote = Label("", 12, 0.7);
-        add.Click += async (_, _) =>
+        var head = new Grid { ColumnSpacing = 8 };
+        head.ColumnDefinitions.Add(new ColumnDefinition());
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var title = Label("Znajomi", 20);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        Place(head, title, 0);
+
+        var code = new TextBox { PlaceholderText = "Kod znajomego", MaxLength = 8, MinWidth = 220 };
+        var send = Chip("Wyślij zaproszenie", true);
+        var note = Label("", 12, 0.7);
+        send.Click += async (_, _) =>
         {
+            _socialNote = note;
             if (await SocialAsync(async () => { await _social.AddFriendAsync(code.Text.Trim()); await LoadFriendsAsync(); }))
             {
                 code.Text = "";
-                _socialNote!.Text = "Zaproszenie wysłane";
+                note.Text = "Zaproszenie wysłane";
             }
         };
-        Place(bar, _friendFilter, 0);
-        Place(bar, code, 1);
-        Place(bar, add, 2);
-        var top = new StackPanel { Spacing = 6 };
-        top.Children.Add(bar);
-        top.Children.Add(_socialNote);
-        Place(_friendHome, top, 0, 1);
+        var form = new StackPanel { Spacing = 10 };
+        form.Children.Add(code);
+        form.Children.Add(send);
+        form.Children.Add(note);
+        var add = Round("\uE8FA", "Dodaj znajomego");
+        add.Flyout = new Flyout { Content = form };
+        Place(head, add, 1);
 
-        _friendList = new StackPanel { Spacing = 6 };
-        Place(_friendHome, new ScrollViewer { Content = _friendList }, 0, 2);
+        _friendFilter = new TextBox { PlaceholderText = "Szukaj", MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Stretch, Visibility = Visibility.Collapsed };
+        _friendFilter.TextChanged += (_, _) => DrawFriends();
+        var search = Round("\uE721", "Szukaj");
+        search.Click += (_, _) =>
+        {
+            var open = _friendFilter.Visibility == Visibility.Collapsed;
+            _friendFilter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            if (open) _friendFilter.Focus(FocusState.Programmatic); else _friendFilter.Text = "";
+        };
+        Place(head, search, 2);
 
-        _friendStage = new Grid { Height = Math.Max(460, Root.ActualHeight - 200) };
-        Body.Children.Add(_friendStage);
+        var top = new StackPanel { Spacing = 10 };
+        top.Children.Add(head);
+        top.Children.Add(_friendFilter);
+        Place(side, top, 0);
+        _friendList = new StackPanel { Spacing = 2 };
+        Place(side, new ScrollViewer { Content = _friendList }, 0, 1);
+        Place(layout, new Border { Style = (Style)Application.Current.Resources["GlassCard"], Padding = new Thickness(16), Child = side }, 0);
+
+        _friendStage = new Grid();
+        Place(layout, new Border { Style = (Style)Application.Current.Resources["GlassCard"], Padding = new Thickness(20), Child = _friendStage }, 1);
+        Body.Children.Add(layout);
         DrawFriends();
         _ = SocialAsync(LoadFriendsAsync);
+    }
+
+    private static Button Round(string glyph, string name)
+    {
+        var button = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 16 }, Width = 40, Height = 40, Padding = new Thickness(0) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+        ToolTipService.SetToolTip(button, name);
+        return button;
     }
 
     private static Button Chip(string text, bool accent)
@@ -88,64 +107,74 @@ public sealed partial class MainWindow
 
     private void DrawFriends()
     {
-        if (_friendList is null || _friendStage is null || _friendHome is null || _page != "friends") return;
-        if (_chatWith is not null)
+        if (_friendList is null || _friendStage is null || _page != "friends") return;
+        if (_chatWith is { } open)
         {
-            if (_friends.FirstOrDefault(f => f.Id == _chatWith.Id) is { } current && _chatStatus is not null) _chatStatus.Text = Status(current);
-            return;
+            if (_friends.FirstOrDefault(f => f.Id == open.Id) is { } current && _chatStatus is not null) _chatStatus.Text = Status(current);
         }
-        if (!_friendStage.Children.Contains(_friendHome))
+        else if (_friendStage.Children.FirstOrDefault() is not TextBlock)
         {
+            _chatLines = null;
             _friendStage.Children.Clear();
             _friendStage.RowDefinitions.Clear();
-            _friendStage.Children.Add(_friendHome);
+            var hint = Label("Wybierz znajomego, żeby napisać", 15, 0.45);
+            hint.HorizontalAlignment = HorizontalAlignment.Center;
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            _friendStage.Children.Add(hint);
         }
         var filter = _friendFilter?.Text.Trim() ?? "";
-        var key = $"{filter}|{_friendTab}|{string.Join("|", _friends.Select(f => $"{f.Id}{f.Name}{f.Online}{f.Playing}{f.Accepted}"))}";
+        var key = $"{filter}|{_friendTab}|{_chatWith?.Id}|{string.Join("|", _friends.Select(f => $"{f.Id}{f.Name}{f.Online}{f.Playing}{f.Accepted}"))}";
         if (key == _listDrawn) return;
         _listDrawn = key;
         _friendList.Children.Clear();
-        var shown = _friends
-            .Where(f => f.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase))
-            .Where(f => _friendTab == 0 || (_friendTab == 1 ? f.Accepted && f.Online : !f.Accepted));
-        foreach (var friend in shown) _friendList.Children.Add(FriendRow(friend));
-        if (_friendList.Children.Count == 0) _friendList.Children.Add(Label(_friends.Count == 0 ? "Wpisz kod znajomego, żeby wysłać zaproszenie." : "Nikogo tu nie ma.", 14, 0.55));
+        var shown = _friends.Where(f => f.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        var invites = shown.Where(f => !f.Accepted).ToList();
+        if (invites.Count > 0)
+        {
+            var toggle = Chip($"Zaproszenia do znajomych  ({invites.Count})  {(_friendTab == 1 ? "⌄" : "›")}", false);
+            toggle.HorizontalAlignment = HorizontalAlignment.Stretch;
+            toggle.Click += (_, _) => { _friendTab = _friendTab == 1 ? 0 : 1; DrawFriends(); };
+            _friendList.Children.Add(toggle);
+            if (_friendTab == 1) foreach (var invite in invites) _friendList.Children.Add(FriendRow(invite));
+        }
+        foreach (var friend in shown.Where(f => f.Accepted).OrderByDescending(f => f.Online).ThenBy(f => f.Name)) _friendList.Children.Add(FriendRow(friend));
+        if (_friends.Count == 0) _friendList.Children.Add(Label("Dodaj znajomego ikoną u góry.", 13, 0.55));
     }
 
     private FrameworkElement FriendRow(Friend friend)
     {
-        var row = new Grid { ColumnSpacing = 14, Padding = new Thickness(16, 12, 16, 12), CornerRadius = new CornerRadius(20), Background = Brush(18, 255, 255, 255) };
+        var row = new Grid { ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Place(row, (FrameworkElement)Face(friend, 44), 0);
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-        text.Children.Add(Label(friend.Name, 15));
-        text.Children.Add(Label(Status(friend), 12, 0.55));
+        Place(row, (FrameworkElement)Face(friend, 40), 0);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(Label(friend.Name, 14, friend.Online || !friend.Accepted ? 1 : 0.45));
+        text.Children.Add(Label(Status(friend), 12, friend.Online ? 0.6 : 0.4));
         Place(row, text, 1);
-
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        if (friend.Accepted)
+        if (!friend.Accepted && friend.Incoming)
         {
-            var write = Chip("Napisz", false);
-            write.Click += async (_, _) => await OpenChatAsync(friend);
-            actions.Children.Add(write);
-        }
-        else if (friend.Incoming)
-        {
-            var accept = Chip("Akceptuj", true);
+            var accept = Round("\uE73E", "Akceptuj");
             accept.Click += async (_, _) => await SocialAsync(async () => { await _social.AcceptAsync(friend.Id); await LoadFriendsAsync(); });
-            actions.Children.Add(accept);
+            Place(row, accept, 2);
         }
         var remove = new MenuFlyoutItem { Text = friend.Accepted ? "Usuń ze znajomych" : "Odrzuć zaproszenie" };
-        remove.Click += async (_, _) => await SocialAsync(async () => { await _social.RemoveAsync(friend.Id); await LoadFriendsAsync(); });
+        remove.Click += async (_, _) => await SocialAsync(async () =>
+        {
+            await _social.RemoveAsync(friend.Id);
+            if (_chatWith?.Id == friend.Id) _chatWith = null;
+            await LoadFriendsAsync();
+        });
         var menu = new MenuFlyout();
         menu.Items.Add(remove);
-        var more = Chip("•••", false);
-        more.Flyout = menu;
-        actions.Children.Add(more);
-        Place(row, actions, 2);
-        return row;
+        var button = new Button
+        {
+            Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(8, 6, 8, 6), BorderThickness = new Thickness(0), ContextFlyout = menu,
+            Background = Brush((byte)(_chatWith?.Id == friend.Id ? 30 : 0), 255, 255, 255)
+        };
+        button.Click += async (_, _) => { if (friend.Accepted) await OpenChatAsync(friend); };
+        return button;
     }
 
     private string _accountDrawn = "-";
@@ -172,7 +201,7 @@ public sealed partial class MainWindow
             var copy = Chip($"Kopiuj kod {_myCode}", false);
             copy.Click += (_, _) => { CopyCode(); copy.Content = "Skopiowano"; };
             panel.Children.Add(copy);
-            var share = new ToggleSwitch { Header = "Pokazuj, w co gram", IsOn = _settings.ShareActivity };
+            var share = new ToggleSwitch { Header = "Pokazuj, w co gram", OnContent = "", OffContent = "", IsOn = _settings.ShareActivity };
             share.Toggled += (_, _) => Save(_settings with { ShareActivity = share.IsOn });
             panel.Children.Add(share);
             var logout = Chip("Wyloguj", false);

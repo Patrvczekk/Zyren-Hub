@@ -26,7 +26,7 @@ public sealed partial class MainWindow
                 foreach (var g in GameScanner.Installed()) db.Save(g);
                 return db;
             });
-            _games = _db.Games();
+            _games = Library();
         }
         catch (Exception ex) { Log.Error(ex, "Nie uruchomiono biblioteki gier"); return; }
 
@@ -44,6 +44,7 @@ public sealed partial class MainWindow
                     return list;
                 });
                 await CheckTemperaturesAsync();
+                await ApplyGameModeAsync(open.OrderByDescending(s => s.Start).FirstOrDefault(), games);
                 await ApplyGameProfileAsync(open.OrderByDescending(s => s.Start).FirstOrDefault());
                 var current = open.OrderByDescending(s => s.Start).FirstOrDefault();
                 _playing = current is null ? null : games.FirstOrDefault(g => g.Id == current.GameId)?.Name;
@@ -55,6 +56,10 @@ public sealed partial class MainWindow
         _tracking.Start();
         if (_page == "library") { Body.Children.Clear(); _values.Clear(); ShowLibrary(); }
     }
+
+    // bez śmieci zapisanych przez wcześniejsze skanowanie
+    private List<Game> Library() => _db!.Games().Where(g => !(g.Source == "Komputer"
+        && (g.Name.StartsWith("Azul Zulu", StringComparison.OrdinalIgnoreCase) || g.Name.Contains("-Win64-Shipping", StringComparison.OrdinalIgnoreCase)))).ToList();
 
     private void ShowLibrary()
     {
@@ -69,7 +74,7 @@ public sealed partial class MainWindow
                 var file = await picker.PickSingleFileAsync();
                 if (file is null) return;
                 _db.Save(new Game("manual:" + file.Path.ToLowerInvariant(), Path.GetFileNameWithoutExtension(file.Path), "Ręcznie", file.Path));
-                _games = _db.Games();
+                _games = Library();
                 ReloadLibrary();
             }
             catch (Exception ex) { Log.Error(ex, "Nie dodano gry"); }

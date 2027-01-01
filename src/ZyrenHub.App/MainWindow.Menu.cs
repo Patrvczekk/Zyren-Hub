@@ -72,7 +72,7 @@ public sealed partial class MainWindow
     }
 
     // górne menu w formie pigułek
-    private static readonly Windows.UI.Color Ink = Windows.UI.Color.FromArgb(255, 222, 219, 232), Dark = Windows.UI.Color.FromArgb(255, 22, 16, 36);
+    private static readonly Windows.UI.Color Ink = Windows.UI.Color.FromArgb(255, 222, 219, 232), Dark = Windows.UI.Color.FromArgb(255, 255, 255, 255);
     private readonly Dictionary<string, (Shapes.Path Icon, TextBlock Text)> _menuInk = new();
 
     // jednobarwne menu; wybrana pozycja to jasna pigułka z ciemnym napisem

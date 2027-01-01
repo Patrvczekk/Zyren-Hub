@@ -36,26 +36,56 @@ public sealed partial class MainWindow
 
     private StackPanel Section(string title)
     {
-        var rows = new StackPanel();
-        var box = new StackPanel { Spacing = 8, Tag = "section" };
-        box.Children.Add(Label(title, 12, 0.5));
-        box.Children.Add(new Border { Style = (Style)Application.Current.Resources["GlassCard"], Padding = new Thickness(20, 6, 20, 6), Child = rows });
+        var rows = new StackPanel { Spacing = 8 };
+        var box = new StackPanel { Spacing = 10, Tag = "section" };
+        box.Children.Add(Label(title, 13, 0.7));
+        box.Children.Add(rows);
         Body.Children.Add(box);
         return rows;
     }
 
+    private static readonly Dictionary<string, string> RowGlyphs = new()
+    {
+        ["Włączaj przy starcie gry"] = "\uE7FC", ["Google Chrome"] = "\uE774", ["Microsoft Edge"] = "\uE774", ["Spotify"] = "\uE8D6",
+        ["Discord"] = "\uE8BD", ["Okno Steama"] = "\uE7FC", ["Plan"] = "\uE945"
+    };
+
+    // ikona w zaokrąglonym kafelku, jak w kartach optymalizatorów
+    private static Border IconTile(string glyph) => new()
+    {
+        Width = 38, Height = 38, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Center,
+        Background = Brush(30, 155, 123, 247), BorderBrush = Brush(60, 185, 164, 255), BorderThickness = new Thickness(1),
+        Child = new FontIcon { Glyph = glyph, FontSize = 16 }
+    };
+
+    // karty wjeżdżają od dołu jedna po drugiej
+    private static async void Appear(UIElement element, int index)
+    {
+        element.Opacity = 0;
+        element.Translation = new Vector3(0, 18, 0);
+        element.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(300) };
+        element.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(300) };
+        await Task.Delay(20 + Math.Min(index, 12) * 35);
+        element.Opacity = 1;
+        element.Translation = Vector3.Zero;
+    }
+
     private static void Row(StackPanel section, string title, FrameworkElement control)
     {
-        var row = new Grid { MinHeight = 56, ColumnSpacing = 16, BorderBrush = Brush(26, 185, 164, 255), BorderThickness = new Thickness(0, section.Children.Count == 0 ? 0 : 1, 0, 0) };
+        var row = new Grid { MinHeight = 44, ColumnSpacing = 14 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 10, 0, 10) };
-        text.Children.Add(Label(title, 15));
+        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(Label(title, 14));
         if (About.TryGetValue(title, out var about)) text.Children.Add(Label(about, 12, 0.55));
         control.VerticalAlignment = VerticalAlignment.Center;
-        Place(row, text, 0);
-        Place(row, control, 1);
-        section.Children.Add(row);
+        Place(row, IconTile(RowGlyphs.GetValueOrDefault(title, "\uE713")), 0);
+        Place(row, text, 1);
+        Place(row, control, 2);
+        var card = new Border { Style = (Style)Application.Current.Resources["GlassCard"], CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 10, 16, 10), Child = row };
+        section.Children.Add(card);
+        Appear(card, section.Children.Count - 1);
     }
 
     private Button Switch(string title, bool value, Action<bool> changed)

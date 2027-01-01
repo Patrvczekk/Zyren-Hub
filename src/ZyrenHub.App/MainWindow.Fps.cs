@@ -1,66 +1,94 @@
+using System.Text.Json;
 using Microsoft.Win32;
+using Serilog;
 
 namespace ZyrenHub.App;
 
+// tweaki Windows z kategoriami; przed zmianą zapisujemy poprzednią wartość i przy wyłączeniu ją przywracamy
 public sealed partial class MainWindow
 {
-    private void ShowFpsTweaks()
+    private sealed record Tweak(string Category, string Glyph, string Title, string Subtitle, string About, Func<bool> On, Action<bool> Set, bool Recommended);
+    private sealed record Value(RegistryKey Root, string Path, string Name, object On, object? Off = null);
+
+    private static string BackupFile => System.IO.Path.Combine(App.DataDir, "tweaks-backup.json");
+
+    private static Dictionary<string, string?> Backup()
     {
-        static object? Read(RegistryKey root, string path, string name)
-        {
-            using var key = root.OpenSubKey(path);
-            return key?.GetValue(name);
-        }
-        static void Write(RegistryKey root, string path, string name, object value)
-        {
-            using var key = root.CreateSubKey(path);
-            key.SetValue(name, value);
-        }
-        var tweaks = new List<(string Title, Func<bool> On, Action<bool> Set)>();
-        void Tweak(string title, bool on, Action<bool> set)
-        {
-            var state = on;
-            tweaks.Add((title, () => state, value => { set(value); state = value; }));
-        }
-
-        var hkcu = Registry.CurrentUser;
-        var hklm = Registry.LocalMachine;
-        const string capture = @"Software\Microsoft\Windows\CurrentVersion\GameDVR";
-        const string store = @"System\GameConfigStore";
-        const string gpu = @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers";
-        const string directx = @"Software\Microsoft\DirectX\UserGpuPreferences";
-        const string theme = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-
-        Tweak("Tryb gry Windows", Read(hkcu, GameBarKey, "AutoGameModeEnabled") is not 0,
-            on => Write(hkcu, GameBarKey, "AutoGameModeEnabled", on ? 1 : 0));
-        Tweak("Wyłącz nagrywanie w tle (Xbox Game Bar)", Read(hkcu, store, "GameDVR_Enabled") is 0, off =>
-        {
-            Write(hkcu, store, "GameDVR_Enabled", off ? 0 : 1);
-            Write(hkcu, capture, "AppCaptureEnabled", off ? 0 : 1);
-        });
-        var current = Read(hkcu, directx, "DirectXUserGlobalSettings") as string ?? "";
-        Tweak("Optymalizacja gier w oknie", current.Contains("SwapEffectUpgradeEnable=1"), on =>
-        {
-            // pozostałe ustawienia DirectX zostają bez zmian
-            var rest = (Read(hkcu, directx, "DirectXUserGlobalSettings") as string ?? "")
-                .Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith("SwapEffectUpgradeEnable="));
-            Write(hkcu, directx, "DirectXUserGlobalSettings", string.Join(";", rest.Append($"SwapEffectUpgradeEnable={(on ? 1 : 0)}")) + ";");
-        });
-
-        const string mouse = @"Control Panel\Mouse";
-        Tweak("Wyłącz przyspieszenie myszy", Read(hkcu, mouse, "MouseSpeed") as string == "0", off =>
-        {
-            Write(hkcu, mouse, "MouseSpeed", off ? "0" : "1");
-            Write(hkcu, mouse, "MouseThreshold1", off ? "0" : "6");
-            Write(hkcu, mouse, "MouseThreshold2", off ? "0" : "10");
-        });
-
-        Tweak("Sprzętowe planowanie GPU (po restarcie)", Read(hklm, gpu, "HwSchMode") is 2,
-            on => Write(hklm, gpu, "HwSchMode", on ? 2 : 1));
-        Tweak("Wyłącz efekty przezroczystości Windows", Read(hkcu, theme, "EnableTransparency") is 0,
-            off => Write(hkcu, theme, "EnableTransparency", off ? 0 : 1));
-
-        ShowCards(tweaks);
-        Body.Children.Add(Label("Zysk zależy od komputera i gry. Zwykle jest niewielki, więc porównaj FPS przed zmianą i po niej.", 12, 0.55));
+        try { return JsonSerializer.Deserialize<Dictionary<string, string?>>(File.ReadAllText(BackupFile)) ?? new(); }
+        catch (Exception ex) when (ex is IOException or JsonException) { return new(); }
     }
+
+    private static Tweak Reg(string category, string glyph, string title, string subtitle, string about, bool recommended, params Value[] values)
+    {
+        bool On() => values.All(v => { using var key = v.Root.OpenSubKey(v.Path); return key?.GetValue(v.Name)?.ToString() == v.On.ToString(); });
+        void Set(bool on)
+        {
+            var backup = Backup();
+            foreach (var v in values)
+            {
+                using var key = v.Root.CreateSubKey(v.Path);
+                var id = $"{v.Root.Name}\\{v.Path}\\{v.Name}";
+                if (on)
+                {
+                    if (key.GetValue(v.Name)?.ToString() != v.On.ToString()) backup[id] = key.GetValue(v.Name)?.ToString();
+                    key.SetValue(v.Name, v.On);
+                    continue;
+                }
+                // bez kopii wracamy do domyślnej wartości Windows
+                var old = backup.TryGetValue(id, out var saved) ? saved : v.Off?.ToString();
+                if (old is null) key.DeleteValue(v.Name, false);
+                else key.SetValue(v.Name, v.On is int ? int.Parse(old) : old);
+                backup.Remove(id);
+            }
+            File.WriteAllText(BackupFile, JsonSerializer.Serialize(backup));
+        }
+        return new(category, glyph, title, subtitle, about, On, Set, recommended);
+    }
+
+    private static List<Tweak> AllTweaks()
+    {
+        var user = Registry.CurrentUser;
+        var machine = Registry.LocalMachine;
+        const string windows = @"Software\Microsoft\Windows\CurrentVersion\";
+        const string explorer = windows + @"Explorer\Advanced";
+        const string content = windows + "ContentDeliveryManager";
+        const string themes = windows + @"Themes\Personalize";
+        const string mouse = @"Control Panel\Mouse";
+        return
+        [
+            Reg("Wydajność", "\uE7FC", "Tryb gry Windows", "Gra ma pierwszeństwo", "Windows wstrzymuje część zadań w tle podczas gry.", true,
+                new Value(user, GameBarKey, "AutoGameModeEnabled", 1, 1)),
+            Reg("Wydajność", "\uE714", "Wyłącz nagrywanie Xbox", "Bez nagrywania w tle", "Wyłącza Game DVR. Medal nagrywa po swojemu i działa dalej.", true,
+                new Value(user, @"System\GameConfigStore", "GameDVR_Enabled", 0, 1), new Value(user, windows + "GameDVR", "AppCaptureEnabled", 0, 1)),
+            Reg("Wydajność", "\uE962", "Wyłącz przyspieszenie myszy", "Równy ruch kursora", "Działa po ponownym zalogowaniu.", false,
+                new Value(user, mouse, "MouseSpeed", "0", "1"), new Value(user, mouse, "MouseThreshold1", "0", "6"), new Value(user, mouse, "MouseThreshold2", "0", "10")),
+            Reg("Wydajność", "\uE950", "Planowanie GPU", "Sprzętowe (HAGS)", "Wymaga restartu. Efekt zależy od karty i gry.", false,
+                new Value(machine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2, 1)),
+            Reg("Prywatność", "\uE8A1", "Wyłącz ID reklam", "Mniej śledzenia", "Aplikacje nie dostają identyfikatora do reklam.", true,
+                new Value(user, windows + "AdvertisingInfo", "Enabled", 0, 1)),
+            Reg("Prywatność", "\uE9D9", "Wyłącz dopasowane porady", "Bez profilowania", "Windows nie używa danych diagnostycznych do podpowiedzi.", true,
+                new Value(user, windows + "Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", 0, 1)),
+            Reg("Prywatność", "\uE721", "Wyłącz Bing w Start", "Tylko wyniki z komputera", "Wyszukiwarka w menu Start nie pyta internetu. Po ponownym zalogowaniu.", true,
+                new Value(user, @"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1)),
+            Reg("Prywatność", "\uE7B8", "Blokuj ciche instalacje", "Bez niechcianych aplikacji", "Windows sam nie doinstaluje reklamowanych aplikacji.", true,
+                new Value(user, content, "SilentInstalledAppsEnabled", 0, 1)),
+            Reg("Prywatność", "\uE81C", "Wyłącz historię aktywności", "Bez zapisu działań", "Windows nie publikuje historii Twoich działań.", false,
+                new Value(machine, @"SOFTWARE\Policies\Microsoft\Windows\System", "PublishUserActivities", 0)),
+            Reg("Wygląd", "\uE8E4", "Pasek zadań do lewej", "Ikony po lewej", "Jak w Windows 10.", false, new Value(user, explorer, "TaskbarAl", 0, 1)),
+            Reg("Wygląd", "\uE708", "Ciemny motyw", "Lżej dla oczu", "Dla Windows i aplikacji.", false,
+                new Value(user, themes, "AppsUseLightTheme", 0, 1), new Value(user, themes, "SystemUsesLightTheme", 0, 1)),
+            Reg("Wygląd", "\uE7B3", "Wyłącz przezroczystość", "Prostsze tło", "Bez efektów przezroczystości Windows.", false, new Value(user, themes, "EnableTransparency", 0, 1)),
+            Reg("Wygląd", "\uE74C", "Wyłącz widżety", "Bez wiadomości na pasku", "Po ponownym zalogowaniu.", true,
+                new Value(machine, @"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0)),
+            Reg("Wygląd", "\uE7C4", "Ukryj Widok zadań", "Więcej miejsca", "Usuwa przycisk z paska zadań.", false, new Value(user, explorer, "ShowTaskViewButton", 0, 1)),
+            Reg("Wygląd", "\uE721", "Ukryj pole wyszukiwania", "Więcej miejsca", "Szukanie nadal działa z menu Start.", false,
+                new Value(user, windows + "Search", "SearchboxTaskbarMode", 0, 2)),
+            Reg("System", "\uE8A5", "Pokaż rozszerzenia plików", "Widać, co to za plik", "Łatwiej zauważyć podejrzany plik .exe.", true, new Value(user, explorer, "HideFileExt", 0, 1)),
+            Reg("System", "\uE8B7", "Pokaż ukryte pliki", "Pełny widok folderów", "Przydatne np. przy folderze AppData.", false, new Value(user, explorer, "Hidden", 1, 2)),
+            Reg("System", "\uE711", "Zakończ zadanie na pasku", "Szybkie zamykanie", "Prawy przycisk na ikonie pozwala zamknąć zawieszony program.", true,
+                new Value(user, explorer + @"\TaskbarDeveloperSettings", "TaskbarEndTask", 1))
+        ];
+    }
+
+    private void ShowFpsTweaks() => ShowCards(AllTweaks());
 }

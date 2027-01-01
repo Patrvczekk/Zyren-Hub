@@ -51,7 +51,7 @@
       <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <ScrollViewer VerticalScrollBarVisibility="Hidden">
         <Grid>
-          <Border x:Name="Pill" Height="44" CornerRadius="22" VerticalAlignment="Top" Background="#F2F0FA" IsHitTestVisible="False"/>
+          <Border x:Name="Pill" Height="44" CornerRadius="12" VerticalAlignment="Top" Background="#339B7BF7" BorderBrush="#AA9B7BF7" BorderThickness="1" IsHitTestVisible="False"/>
           <StackPanel x:Name="Menu" Spacing="2"/>
         </Grid>
       </ScrollViewer>

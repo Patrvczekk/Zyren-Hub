@@ -92,7 +92,7 @@ public sealed partial class MainWindow
 
     private void ShowBooster()
     {
-        var tabs = Segmented(["Więcej FPS", "Autostart", "Procesy", "Zasilanie", "Tryb gry"], _boostTab, async i =>
+        var tabs = Segmented(["Optymalizacja", "Autostart", "Procesy", "Zasilanie", "Tryb gry"], _boostTab, async i =>
         {
             _boostTab = i; ClearBelowTabs(); _values.Clear(); ShowBooster(); await ShowPowerPlansAsync();
         });

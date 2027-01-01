@@ -27,7 +27,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var layout = new Grid { ColumnSpacing = 14, Height = Math.Max(460, Root.ActualHeight - 200) };
+        var layout = new Grid { ColumnSpacing = 14, Height = Math.Max(460, Root.ActualHeight - 245) };
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
         layout.ColumnDefinitions.Add(new ColumnDefinition());
 

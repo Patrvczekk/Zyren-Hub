@@ -13,7 +13,7 @@ public sealed partial class MainWindow
 
     private void ShowSettings()
     {
-        Body.Children.Add(Segmented(["Ogólne", "Skróty klawiszowe", "Czujniki i alerty", "Aplikacja"], _settingsTab, i => { _settingsTab = i; Body.Children.Clear(); ShowSettings(); }));
+        if (!HasTabs) Body.Children.Add(Segmented(["Ogólne", "Skróty klawiszowe", "Czujniki i alerty", "Aplikacja"], _settingsTab, i => { _settingsTab = i; ClearBelowTabs(); ShowSettings(); }));
         ((FrameworkElement)Body.Children[0]).HorizontalAlignment = HorizontalAlignment.Left;
         void Add(StackPanel s, string title, bool value, Action<bool> changed) => Row(s, title, Switch(title, value, changed));
 
@@ -88,16 +88,16 @@ public sealed partial class MainWindow
         }
     }
 
-    private int _boostTab = 4;
+    private int _boostTab;
 
     private void ShowBooster()
     {
         var tabs = Segmented(["Więcej FPS", "Autostart", "Procesy", "Zasilanie", "Tryb gry"], _boostTab, async i =>
         {
-            _boostTab = i; Body.Children.Clear(); _values.Clear(); ShowBooster(); await ShowPowerPlansAsync();
+            _boostTab = i; ClearBelowTabs(); _values.Clear(); ShowBooster(); await ShowPowerPlansAsync();
         });
         tabs.HorizontalAlignment = HorizontalAlignment.Left;
-        Body.Children.Add(tabs);
+        if (!HasTabs) Body.Children.Add(tabs);
         if (_boostTab == 0) ShowFpsTweaks();
         else if (_boostTab == 1) ShowStartup();
         else if (_boostTab == 2) ShowProcesses();

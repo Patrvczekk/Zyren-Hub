@@ -11,6 +11,8 @@ public sealed partial class MainWindow
 {
     private static readonly Dictionary<string, string> About = new()
     {
+        ["Włączaj przy starcie gry"] = "Po wyjściu z gry wszystko wraca do poprzedniego stanu. Plan zasilania zostaje bez zmian.",
+        ["Wyłącz przyspieszenie myszy"] = "Ten sam ruch ręki daje ten sam ruch kursora. Działa po ponownym zalogowaniu.",
         ["Tryb gry Windows"] = "Windows daje grze pierwszeństwo i wstrzymuje część zadań w tle.",
         ["Wyłącz nagrywanie w tle (Xbox Game Bar)"] = "Nagrywanie klipów w tle obciąża kartę graficzną i dysk.",
         ["Optymalizacja gier w oknie"] = "Mniejsze opóźnienie w grach w oknie i bez ramek.",
@@ -78,25 +80,49 @@ public sealed partial class MainWindow
         return button;
     }
 
+    // zakładki z płynnie przesuwanym zaznaczeniem; strona pod nimi nie jest ładowana od nowa
     private Border Segmented(IReadOnlyList<string> options, int selected, Action<int> changed)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var thumb = new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(19), Width = 0,
+            Background = Brush(70, AccentColor.R, AccentColor.G, AccentColor.B),
+            BorderBrush = Brush(190, AccentColor.R, AccentColor.G, AccentColor.B), BorderThickness = new Thickness(1),
+            TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(280) }
+        };
         var buttons = new List<Button>();
         void Draw()
         {
-            for (var i = 0; i < buttons.Count; i++)
-                buttons[i].Background = i == selected ? Brush(120, AccentColor.R, AccentColor.G, AccentColor.B) : Brush(0, 0, 0, 0);
+            for (var i = 0; i < buttons.Count; i++) buttons[i].Opacity = i == selected ? 1 : 0.55;
+            if (selected < 0 || selected >= buttons.Count || buttons[selected].ActualWidth == 0) return;
+            thumb.Width = buttons[selected].ActualWidth;
+            var x = buttons[selected].TransformToVisual(row).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
+            thumb.Translation = new Vector3((float)x, 0, 0);
         }
         for (var i = 0; i < options.Count; i++)
         {
             var index = i;
-            var button = new Button { Content = options[i], CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), Padding = new Thickness(14, 6, 14, 6) };
-            button.Click += (_, _) => { selected = index; Draw(); changed(index); PageIn.Begin(); };
+            var button = new Button { Content = options[i], Height = 38, Padding = new Thickness(18, 0, 18, 0), Background = Brush(0, 0, 0, 0), BorderThickness = new Thickness(0) };
+            button.Click += (_, _) => { if (index == selected) return; selected = index; Draw(); changed(index); };
             buttons.Add(button);
             row.Children.Add(button);
         }
+        row.SizeChanged += (_, _) => Draw();
         Draw();
-        return new Border { Background = Brush(45, 0, 0, 0), CornerRadius = new CornerRadius(15), Padding = new Thickness(3), Child = row };
+        var layers = new Grid();
+        layers.Children.Add(thumb);
+        layers.Children.Add(row);
+        return new Border { Tag = "tabs", Background = Brush(22, 255, 255, 255), CornerRadius = new CornerRadius(23), Padding = new Thickness(4), Child = layers };
+    }
+
+    private bool HasTabs => Body.Children.Any(c => c is FrameworkElement { Tag: "tabs" });
+
+    // usuwa tylko treść pod zakładkami
+    private void ClearBelowTabs()
+    {
+        while (Body.Children.Count > 0 && Body.Children[^1] is not FrameworkElement { Tag: "tabs" })
+            Body.Children.RemoveAt(Body.Children.Count - 1);
     }
 
     // starsze strony wywołują Toggle, więc też dostają nowy przełącznik

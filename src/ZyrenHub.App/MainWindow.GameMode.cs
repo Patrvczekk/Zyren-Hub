@@ -1,79 +1,70 @@
 using System.Diagnostics;
-using Microsoft.UI.Xaml.Controls;
 using Serilog;
 using ZyrenHub.Core;
 
 namespace ZyrenHub.App;
 
-// tryb gry: zamyka wybrane programy, podnosi priorytet gry i po wyjściu przywraca programy
+// tryb gry: nic nie zamyka; gra dostaje pierwszeństwo, a wybrane programy schodzą na dalszy plan
 public sealed partial class MainWindow
 {
-    private static readonly (string Process, string Name)[] Closable =
+    // Medal i Voicemod celowo pominięte: nagrywanie i głos muszą działać bez przycięć
+    private static readonly (string Process, string Name)[] Calmable =
     [
-        ("chrome", "Google Chrome"), ("msedge", "Microsoft Edge"), ("firefox", "Firefox"), ("opera", "Opera"), ("brave", "Brave"),
-        ("Discord", "Discord"), ("Spotify", "Spotify"), ("ms-teams", "Teams"), ("OneDrive", "OneDrive")
+        ("chrome", "Google Chrome"), ("msedge", "Microsoft Edge"), ("spotify", "Spotify"), ("steamwebhelper", "Okno Steama"), ("Discord", "Discord")
     ];
-    private readonly List<string> _closed = new();
+    private readonly Dictionary<int, ProcessPriorityClass> _before = new();
     private string? _boosted;
 
     private void ShowGameMode()
     {
         var main = Section("TRYB GRY");
-        Row(main, "Włączaj sam przy starcie gry", Switch("Włączaj sam przy starcie gry", _settings.GameMode, on => Save(_settings with { GameMode = on })));
-        var apps = Section("ZAMYKAJ NA CZAS GRY (niezapisane rzeczy przepadną)");
-        foreach (var (process, name) in Closable)
-            Row(apps, name, Switch(name, _settings.BoostClose.Contains(process), on => Save(_settings with
+        Row(main, "Włączaj przy starcie gry", Switch("Włączaj przy starcie gry", _settings.GameMode, on => Save(_settings with { GameMode = on })));
+        var apps = Section("NA DALSZY PLAN PODCZAS GRY (nic nie jest zamykane)");
+        foreach (var (process, name) in Calmable)
+            Row(apps, name, Switch(name, _settings.BoostCalm.Contains(process), on => Save(_settings with
             {
-                BoostClose = on ? [.. _settings.BoostClose, process] : _settings.BoostClose.Where(p => p != process).ToArray()
+                BoostCalm = on ? [.. _settings.BoostCalm, process] : _settings.BoostCalm.Where(p => p != process).ToArray()
             })));
     }
 
     private async Task ApplyGameModeAsync(Session? session, List<Game> games)
     {
         if (session?.GameId == _boosted) return;
+        _boosted = session?.GameId;
         try
         {
-            if (session is null)
-            {
-                // przez Eksploratora, więc programy wracają bez uprawnień administratora
-                foreach (var path in _closed) OpenAsUser(path);
-                _closed.Clear();
-            }
-            else if (_settings.GameMode && games.FirstOrDefault(g => g.Id == session.GameId) is { } game)
-            {
-                var freed = await Task.Run(() => BoostGame(game, _settings.BoostClose));
-                if (freed > 0) _tray?.Notify("Tryb gry", $"Zamknięte programy zajmowały około {freed >> 20} MB RAM");
-            }
+            await Task.Run(Restore);
+            if (_settings.GameMode && session is not null && games.FirstOrDefault(g => g.Id == session.GameId) is { } game)
+                await Task.Run(() => Prioritize(game, _settings.BoostCalm));
         }
         catch (Exception ex) { Log.Warning(ex, "Tryb gry"); }
-        _boosted = session?.GameId;
     }
 
-    private long BoostGame(Game game, string[] close)
+    private void Prioritize(Game game, string[] calm)
     {
-        long freed = 0;
         foreach (var process in Process.GetProcesses())
-        {
             using (process)
             {
                 try
                 {
-                    var wanted = close.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase);
-                    var path = process.MainModule?.FileName;
-                    if (path is null) continue;
-                    if (game.Owns(path)) process.PriorityClass = ProcessPriorityClass.AboveNormal;
-                    else if (wanted)
-                    {
-                        var size = process.WorkingSet64;
-                        process.Kill();
-                        freed += size;
-                        if (!_closed.Contains(path)) _closed.Add(path);
-                    }
+                    ProcessPriorityClass target;
+                    if (calm.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase)) target = ProcessPriorityClass.BelowNormal;
+                    else if (process.MainModule?.FileName is { } path && game.Owns(path)) target = ProcessPriorityClass.High;
+                    else continue;
+                    var old = process.PriorityClass;
+                    process.PriorityClass = target;
+                    _before[process.Id] = old;
                 }
                 // procesy chronione (np. przez anti-cheat) zostawiamy w spokoju
                 catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
             }
-        }
-        return freed;
+    }
+
+    private void Restore()
+    {
+        foreach (var (id, priority) in _before)
+            try { using var process = Process.GetProcessById(id); process.PriorityClass = priority; }
+            catch (Exception ex) when (ex is ArgumentException or System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        _before.Clear();
     }
 }

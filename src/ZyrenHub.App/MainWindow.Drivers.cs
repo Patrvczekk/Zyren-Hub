@@ -16,12 +16,12 @@ public sealed partial class MainWindow
     {
         var tabs = Segmented(["Podzespoły", "Sterowniki"], _hwTab, async i =>
         {
-            _hwTab = i; _hw = null; Body.Children.Clear(); _values.Clear();
+            _hwTab = i; _hw = null; ClearBelowTabs(); _values.Clear();
             ShowHardwareTabs();
             if (i == 0) await RefreshAsync();
         });
         tabs.HorizontalAlignment = HorizontalAlignment.Left;
-        Body.Children.Add(tabs);
+        if (!HasTabs) Body.Children.Add(tabs);
         if (_hwTab == 1) ShowDrivers();
     }
 

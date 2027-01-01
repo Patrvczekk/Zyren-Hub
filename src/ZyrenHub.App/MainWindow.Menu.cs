@@ -79,15 +79,23 @@ public sealed partial class MainWindow
     private void BuildMenu()
     {
         Pill.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(320) };
+        SearchButton.Click += (_, _) => ShowSearch();
+        var mode = new Button { Content = "●  Tryb gry", Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(18, 0, 12, 0), Background = Brush(45, AccentColor.R, AccentColor.G, AccentColor.B), Margin = new Thickness(0, 0, 0, 10) };
+        mode.Click += (_, _) => { _boostTab = 4; if (_page == "booster") { ClearBelowTabs(); Body.Children.Clear(); ShowBooster(); } else Navigate("booster"); };
+        // przycisk stoi nad listą, więc pierwsza grupa nie dostaje przed nim kreski
+        Menu.Children.Add(mode);
         Group(("dashboard", "Pulpit"), ("library", "Gry"), ("friends", "Znajomi"));
         Group(("statistics", "Statystyki"), ("booster", "Boost"), ("clicker", "Klikacz"));
         Group(("hardware", "Sprzęt"), ("settings", "Ustawienia"));
+        var exit = new Button { Content = "⏻  Wyjdź", Foreground = Brush(255, 232, 110, 120), Background = Brush(0, 0, 0, 0), BorderThickness = new Thickness(0), Margin = new Thickness(6, 10, 0, 0) };
+        exit.Click += (_, _) => { _exiting = true; Close(); };
+        Menu.Children.Add(exit);
         Menu.SizeChanged += (_, _) => MovePill();
     }
 
     private void Group(params (string Id, string Title)[] items)
     {
-        if (Menu.Children.Count > 0)
+        if (_menu.Count > 0)
             Menu.Children.Add(new Shapes.Rectangle { Height = 1, Fill = Brush(28, 255, 255, 255), Margin = new Thickness(18, 10, 18, 10) });
         foreach (var (id, title) in items)
         {

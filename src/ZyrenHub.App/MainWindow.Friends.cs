@@ -196,17 +196,37 @@ public sealed partial class MainWindow
         if (!_social.SignedIn) button.Click += (_, _) => Navigate("friends");
         else
         {
-            var panel = new StackPanel { Spacing = 10, Width = 240 };
-            panel.Children.Add(Label(name, 18));
-            var copy = Chip($"Kopiuj kod {_myCode}", false);
-            copy.Click += (_, _) => { CopyCode(); copy.Content = "Skopiowano"; };
-            panel.Children.Add(copy);
-            var share = new ToggleSwitch { Header = "Pokazuj, w co gram", OnContent = "", OffContent = "", IsOn = _settings.ShareActivity };
+            var panel = new StackPanel { Spacing = 4, Width = 230 };
+            var flyout = new Flyout { Content = panel, Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Top };
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(6, 0, 0, 8) };
+            head.Children.Add(Face(me, 38));
+            var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            who.Children.Add(Label(name, 14));
+            who.Children.Add(Label($"Kod {_myCode}", 11, 0.55));
+            head.Children.Add(who);
+            panel.Children.Add(head);
+            Button Item(string glyph, string text, Action run)
+            {
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+                line.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14 });
+                line.Children.Add(Label(text, 13));
+                var item = new Button { Content = line, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brush(0, 0, 0, 0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(8) };
+                item.Click += (_, _) => run();
+                panel.Children.Add(item);
+                return item;
+            }
+            void Go(string page) { flyout.Hide(); Navigate(page); }
+            Item("\uE713", "Ustawienia", () => Go("settings"));
+            Item("\uE716", "Znajomi", () => Go("friends"));
+            Item("\uE9D2", "Twoje statystyki", () => Go("statistics"));
+            Item("\uE81C", "Punkt przywracania", () => Go("backups"));
+            Item("\uE8C8", "Kopiuj kod znajomego", CopyCode);
+            var share = new ToggleSwitch { Header = "Pokazuj, w co gram", OnContent = "", OffContent = "", IsOn = _settings.ShareActivity, Margin = new Thickness(10, 6, 0, 0) };
             share.Toggled += (_, _) => Save(_settings with { ShareActivity = share.IsOn });
             panel.Children.Add(share);
-            var logout = Chip("Wyloguj", false);
-            logout.Click += async (_, _) =>
+            var logout = Item("\uF3B1", "Wyloguj się", async () =>
             {
+                flyout.Hide();
                 await SocialAsync(() => _social.HeartbeatAsync(null));
                 _social.SignOut();
                 _lastIncoming = -1;
@@ -214,9 +234,9 @@ public sealed partial class MainWindow
                 _myName = _myCode = "";
                 UpdateAccount();
                 if (_page == "friends") RebuildFriends();
-            };
-            panel.Children.Add(logout);
-            button.Flyout = new Flyout { Content = panel };
+            });
+            logout.Foreground = Brush(255, 232, 110, 120);
+            button.Flyout = flyout;
         }
         Account.Child = button;
     }

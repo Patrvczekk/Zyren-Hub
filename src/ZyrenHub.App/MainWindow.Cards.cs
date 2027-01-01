@@ -76,7 +76,7 @@ public sealed partial class MainWindow
         title.VerticalAlignment = VerticalAlignment.Center;
         var toggle = Switch(tweak.Title, tweak.On(), value => { tweak.Set(value); Edge(); changed(); });
         toggle.VerticalAlignment = VerticalAlignment.Center;
-        Place(top, IconTile(tweak.Glyph), 0);
+        Place(top, IconTile(tweak.Glyph, tweak.Title), 0);
         Place(top, title, 1);
         Place(top, toggle, 2);
         var body = new StackPanel { Spacing = 8 };

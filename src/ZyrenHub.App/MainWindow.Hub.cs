@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Win32;
 using Serilog;
+using ZyrenHub.Core;
 
 namespace ZyrenHub.App;
 
@@ -21,7 +22,7 @@ public sealed partial class MainWindow
             case "apps": ShowCards(AppTweaks()); break;
             case "repairs": ShowJobs(Repairs()); break;
             case "backups": ShowJobs(Backups()); break;
-            case "resources": ShowJobs(Resources()); break;
+            case "resources": ShowResources(); break;
             case "network": ShowJobs(Network()); break;
             case "cleanup": ShowJobs(Cleanup()); break;
             case "gamemode": ShowGameModePage(); break;
@@ -39,7 +40,7 @@ public sealed partial class MainWindow
             var job = jobs[i];
             if (i % 3 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-            head.Children.Add(IconTile(job.Glyph));
+            head.Children.Add(IconTile(job.Glyph, job.Title));
             var title = Label(job.Title, 14);
             title.VerticalAlignment = VerticalAlignment.Center;
             head.Children.Add(title);
@@ -192,53 +193,106 @@ public sealed partial class MainWindow
         ];
     }
 
+    private int _resourceTab;
+
+    private void ShowResources()
+    {
+        if (!HasTabs)
+        {
+            var tabs = Segmented(["Sterowniki tego komputera", "Narzędzia"], _resourceTab, i => { _resourceTab = i; ClearBelowTabs(); ShowResources(); });
+            tabs.HorizontalAlignment = HorizontalAlignment.Left;
+            Body.Children.Add(tabs);
+        }
+        if (_resourceTab == 0) ShowDrivers();
+        else ShowJobs(Resources());
+    }
+
     private void ShowGameModePage()
     {
-        var info = new Grid { ColumnSpacing = 20 };
+        var width = Math.Max(760, Root.ActualWidth - 330);
+        var info = new Grid { ColumnSpacing = 24, Width = width, HorizontalAlignment = HorizontalAlignment.Left };
         (string Glyph, string Title, string Text)[] features =
         [
             ("\uE945", "Priorytet", "Gra jest pierwsza w kolejce do procesora."), ("\uE769", "Ciche tło", "Wybrane programy schodzą na dalszy plan."),
-            ("\uE81E", "Sam pilnuje", "Włącza się z grą i wyłącza po jej zamknięciu.")
+            ("\uE81E", "Sam pilnuje", "Włącza się z grą i wyłącza po jej zamknięciu."), ("\uE777", "Wszystko wraca", "Po grze priorytety są jak wcześniej.")
         ];
         for (var i = 0; i < features.Length; i++)
         {
-            info.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
-            var block = new StackPanel { Spacing = 6 };
+            info.ColumnDefinitions.Add(new ColumnDefinition());
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             head.Children.Add(new FontIcon { Glyph = features[i].Glyph, FontSize = 14 });
             head.Children.Add(Label(features[i].Title, 14));
+            var block = new StackPanel { Spacing = 6 };
             block.Children.Add(head);
             block.Children.Add(Label(features[i].Text, 12, 0.6));
             Place(info, block, i);
         }
         Body.Children.Add(info);
 
-        // kula: kliknięcie włącza i wyłącza tryb gry
-        var state = Label("", 16);
-        state.HorizontalAlignment = HorizontalAlignment.Center;
-        var orb = new Button
-        {
-            Width = 170, Height = 170, CornerRadius = new CornerRadius(85), BorderThickness = new Thickness(3),
-            Content = new FontIcon { Glyph = "\uE7E8", FontSize = 34 }, HorizontalAlignment = HorizontalAlignment.Center
-        };
+        var orb = new Button { Width = 180, Height = 180, CornerRadius = new CornerRadius(90), BorderThickness = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Center };
+        var toggle = Chip("", true);
+        toggle.HorizontalAlignment = HorizontalAlignment.Center;
+        var session = Label("", 13);
         void Paint()
         {
             var on = _settings.GameMode;
-            orb.Background = new RadialGradientBrush { GradientStops = {
-                new GradientStop { Color = Windows.UI.Color.FromArgb(255, (byte)(on ? 176 : 70), (byte)(on ? 60 : 72), (byte)(on ? 230 : 100)), Offset = 0 },
-                new GradientStop { Color = Windows.UI.Color.FromArgb(255, (byte)(on ? 40 : 18), (byte)(on ? 60 : 20), (byte)(on ? 190 : 40)), Offset = 1 } } };
-            orb.BorderBrush = Brush((byte)(on ? 255 : 90), 106, 77, 245);
-            state.Text = on ? "Tryb gry włączony" : "Tryb gry wyłączony";
+            orb.Background = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1), GradientStops = {
+                new GradientStop { Color = Windows.UI.Color.FromArgb(255, 40, 70, 210), Offset = 0 },
+                new GradientStop { Color = Windows.UI.Color.FromArgb(255, (byte)(on ? 190 : 80), 30, (byte)(on ? 200 : 110)), Offset = 0.6 },
+                new GradientStop { Color = Windows.UI.Color.FromArgb(255, 10, 8, 40), Offset = 1 } } };
+            orb.BorderBrush = Brush((byte)(on ? 255 : 120), 106, 77, 245);
+            orb.Content = new FontIcon { Glyph = on ? "\uE73E" : "\uE7E8", FontSize = 34 };
+            toggle.Content = on ? "Wyłącz tryb gry" : "Włącz tryb gry";
+            session.Text = on ? "Czuwa" : "Wyłączona";
         }
-        orb.Click += (_, _) => { Save(_settings with { GameMode = !_settings.GameMode }); Paint(); };
+        void Flip() { Save(_settings with { GameMode = !_settings.GameMode }); Paint(); }
+        orb.Click += (_, _) => Flip();
+        toggle.Click += (_, _) => Flip();
         Springy(orb);
         Paint();
-        var panel = new StackPanel { Spacing = 18, Padding = new Thickness(20) };
-        panel.Children.Add(orb);
-        panel.Children.Add(state);
-        var card = Card(panel);
-        card.Width = 780;
+        var left = new StackPanel { Spacing = 18, VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(orb);
+        left.Children.Add(toggle);
+
+        var right = new StackPanel { Spacing = 14, VerticalAlignment = VerticalAlignment.Center };
+        Grid Line(string name, FrameworkElement value)
+        {
+            var line = new Grid { MinHeight = 30 };
+            line.Children.Add(Label(name, 13, 0.7));
+            value.HorizontalAlignment = HorizontalAlignment.Right;
+            line.Children.Add(value);
+            right.Children.Add(line);
+            return line;
+        }
+        Line("Sesja", session);
+        var cpu = new ProgressBar { Width = 140, Maximum = 100 };
+        var gpu = new ProgressBar { Width = 140, Maximum = 100 };
+        Line("Użycie CPU", cpu);
+        Line("Użycie GPU", gpu);
+        right.Children.Add(Label("Twoje gry", 12, 0.5));
+        foreach (var game in _games.Where(g => !_settings.HiddenGames.Contains(g.Id) && Launch.Target(g) is not null).Take(3))
+        {
+            var play = Chip("Graj", false);
+            play.Click += (_, _) => { try { OpenAsUser(Launch.Target(game)!); } catch (Exception ex) { Log.Warning(ex, "Start gry"); } };
+            Line(game.Name, play);
+        }
+
+        var split = new Grid { ColumnSpacing = 40, Padding = new Thickness(20) };
+        split.ColumnDefinitions.Add(new ColumnDefinition());
+        split.ColumnDefinitions.Add(new ColumnDefinition());
+        Place(split, left, 0);
+        Place(split, right, 1);
+        var card = Card(split);
+        card.Width = width;
         card.HorizontalAlignment = HorizontalAlignment.Left;
+        var live = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        live.Tick += (_, _) =>
+        {
+            if (_tiles.TryGetValue("cpu", out var c)) cpu.Value = c.Bar.Value;
+            if (_tiles.TryGetValue("gpu", out var g)) gpu.Value = g.Bar.Value;
+        };
+        card.Loaded += (_, _) => live.Start();
+        card.Unloaded += (_, _) => live.Stop();
         Body.Children.Add(card);
         Appear(card, 1);
 
@@ -249,4 +303,14 @@ public sealed partial class MainWindow
                 BoostCalm = on ? [.. _settings.BoostCalm, process] : _settings.BoostCalm.Where(p => p != process).ToArray()
             })));
     }
+
+    private void Passthrough()
+    {
+        if (Root.XamlRoot is null || SearchButton.ActualWidth == 0) return;
+        var scale = Root.XamlRoot.RasterizationScale;
+        var at = SearchButton.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0));
+        var area = new Windows.Graphics.RectInt32((int)(at.X * scale), (int)(at.Y * scale), (int)(SearchButton.ActualWidth * scale), (int)(SearchButton.ActualHeight * scale));
+        Microsoft.UI.Input.InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(Microsoft.UI.Input.NonClientRegionKind.Passthrough, [area]);
+    }
+
 }

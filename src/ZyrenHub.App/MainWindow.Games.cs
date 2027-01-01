@@ -59,7 +59,7 @@ public sealed partial class MainWindow
 
     // bez śmieci zapisanych przez wcześniejsze skanowanie
     private List<Game> Library() => _db!.Games().Where(g => !(g.Source == "Komputer"
-        && (g.Name.StartsWith("Azul Zulu", StringComparison.OrdinalIgnoreCase) || g.Name.Contains("-Win64-Shipping", StringComparison.OrdinalIgnoreCase)))).ToList();
+        && (g.Name.StartsWith("Azul Zulu", StringComparison.OrdinalIgnoreCase) || g.Name.Contains("-Win64-Shipping", StringComparison.OrdinalIgnoreCase) || g.Name == "RobloxPlayerBeta"))).ToList();
 
     private void ShowLibrary()
     {

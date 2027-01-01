@@ -32,18 +32,18 @@
         <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#5508060E" Offset="0"/><GradientStop Color="#E608060E" Offset="0.75"/></LinearGradientBrush></Rectangle.Fill>
       </Rectangle>
     </Grid>
-    <Grid x:Name="TitleBar" Grid.ColumnSpan="2" Background="Transparent" Width="420" HorizontalAlignment="Left">
+    <Grid x:Name="TitleBar" Grid.ColumnSpan="2" Background="Transparent" Margin="0,0,150,0">
       <StackPanel Visibility="Collapsed" Orientation="Horizontal" Spacing="10" Margin="20,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left">
         <Image Source="ms-appx:///Assets/logo.png" Width="24" Height="24"/>
         <TextBlock Text="ZYREN HUB" FontFamily="Bahnschrift" CharacterSpacing="240" FontSize="13" VerticalAlignment="Center"/>
       </StackPanel>
       <Border Width="72" Height="5" CornerRadius="3" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="150,0,0,0" Background="Transparent"/>
     </Grid>
-    <Button x:Name="SearchButton" Grid.ColumnSpan="2" Width="300" Height="36" HorizontalAlignment="Center" VerticalAlignment="Center" Content="⌕  Szukaj w Zyren Hub…     Ctrl K" Opacity="0.75" BorderBrush="#33B9A4FF" BorderThickness="1"/>
+    <Button x:Name="SearchButton" Grid.ColumnSpan="2" Width="280" Height="34" HorizontalAlignment="Center" VerticalAlignment="Center" Content="⌕  Szukaj w Zyren Hub…     Ctrl K" Opacity="0.75" BorderBrush="#33B9A4FF" BorderThickness="1"/>
     <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
-      <Button x:Name="MinButton" Width="14" Height="14" MinWidth="0" MinHeight="0" Padding="0" CornerRadius="7" Background="#C8D0F5" ToolTipService.ToolTip="Minimalizuj" AutomationProperties.Name="Minimalizuj"/>
-      <Button x:Name="MaxButton" Width="14" Height="14" MinWidth="0" MinHeight="0" Padding="0" CornerRadius="7" Background="#8090E8" ToolTipService.ToolTip="Maksymalizuj" AutomationProperties.Name="Maksymalizuj"/>
-      <Button x:Name="CloseButton" Width="14" Height="14" MinWidth="0" MinHeight="0" Padding="0" CornerRadius="7" Background="#5B45F0" ToolTipService.ToolTip="Zamknij" AutomationProperties.Name="Zamknij"/>
+      <Button x:Name="MinButton" Width="40" Height="32" MinWidth="0" Padding="0" CornerRadius="8" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Minimalizuj" AutomationProperties.Name="Minimalizuj"><FontIcon Glyph="&#xE921;" FontSize="11"/></Button>
+      <Button x:Name="MaxButton" Width="40" Height="32" MinWidth="0" Padding="0" CornerRadius="8" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Maksymalizuj" AutomationProperties.Name="Maksymalizuj"><FontIcon Glyph="&#xE922;" FontSize="11"/></Button>
+      <Button x:Name="CloseButton" Width="40" Height="32" MinWidth="0" Padding="0" CornerRadius="8" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Zamknij" AutomationProperties.Name="Zamknij"><FontIcon Glyph="&#xE8BB;" FontSize="11"/></Button>
     </StackPanel>
 
     <Border Grid.Row="0" Grid.RowSpan="2" Margin="12,12,6,12" Style="{StaticResource GlassCard}" Padding="10">
@@ -70,7 +70,7 @@
     </Border>
     <Border Grid.Row="1" Grid.Column="1" Margin="6,4,14,14" CornerRadius="22" BorderBrush="#1FB9A4FF" BorderThickness="1" Background="#55070816" IsHitTestVisible="False"/>
     <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" Margin="7,5,15,15" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel x:Name="PagePanel" Padding="20,18,20,28" Spacing="20" HorizontalAlignment="Left">
+      <StackPanel x:Name="PagePanel" Padding="20,18,20,28" Spacing="20" HorizontalAlignment="Stretch">
         <StackPanel.RenderTransform><TranslateTransform x:Name="PageShift"/></StackPanel.RenderTransform>
         <Border x:Name="HeaderCard" Style="{StaticResource GlassCard}" Padding="24,18">
           <Grid ColumnSpacing="14">

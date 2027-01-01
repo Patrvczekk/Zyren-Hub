@@ -51,12 +51,32 @@ public sealed partial class MainWindow
     };
 
     // ikona w zaokrąglonym kafelku, jak w kartach optymalizatorów
-    private static Border IconTile(string glyph) => new()
+    private static readonly (string Word, string Domain)[] Logos =
+    [
+        ("FiveM", "fivem.net"), ("Rockstar", "rockstargames.com"), ("Epic", "epicgames.com"), ("NVIDIA", "nvidia.com"), ("AMD", "amd.com"), ("Radeon", "amd.com"),
+        ("Rufus", "rufus.ie"), ("Driver Uninstaller", "wagnardsoft.com"), ("WhoCrashed", "resplendence.com"), ("Chrome", "chrome.google.com"),
+        ("Edge", "microsoftedge.microsoft.com"), ("Brave", "brave.com"), ("Firefox", "mozilla.org"), ("Spotify", "spotify.com"), ("Discord", "discord.com"),
+        ("Steam", "steampowered.com"), ("Intel", "intel.com"), ("Realtek", "realtek.com"), ("Micro-Star", "msi.com"), ("ASUS", "asus.com"), ("Gigabyte", "gigabyte.com")
+    ];
+
+    // kafelek z logo programu; bez internetu zostaje zwykła ikona
+    private static Border IconTile(string glyph, string title = "")
     {
-        Width = 38, Height = 38, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Center,
-        Background = Brush(30, 155, 123, 247), BorderBrush = Brush(60, 185, 164, 255), BorderThickness = new Thickness(1),
-        Child = new FontIcon { Glyph = glyph, FontSize = 16 }
-    };
+        var icon = new FontIcon { Glyph = glyph, FontSize = 16 };
+        var content = new Grid();
+        content.Children.Add(icon);
+        if (Logos.FirstOrDefault(l => title.Contains(l.Word, StringComparison.OrdinalIgnoreCase)).Domain is { } domain)
+        {
+            var logo = new Image { Width = 24, Height = 24, Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri($"https://www.google.com/s2/favicons?sz=64&domain={domain}")) };
+            logo.ImageOpened += (_, _) => icon.Opacity = 0;
+            content.Children.Add(logo);
+        }
+        return new Border
+        {
+            Width = 38, Height = 38, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Center,
+            Background = Brush(30, 155, 123, 247), BorderBrush = Brush(60, 185, 164, 255), BorderThickness = new Thickness(1), Child = content
+        };
+    }
 
     // karty wjeżdżają od dołu jedna po drugiej
     private static async void Appear(UIElement element, int index)
@@ -80,7 +100,7 @@ public sealed partial class MainWindow
         text.Children.Add(Label(title, 14));
         if (About.TryGetValue(title, out var about)) text.Children.Add(Label(about, 12, 0.55));
         control.VerticalAlignment = VerticalAlignment.Center;
-        Place(row, IconTile(RowGlyphs.GetValueOrDefault(title, "\uE713")), 0);
+        Place(row, IconTile(RowGlyphs.GetValueOrDefault(title, "\uE713"), title), 0);
         Place(row, text, 1);
         Place(row, control, 2);
         var card = new Border { Style = (Style)Application.Current.Resources["GlassCard"], CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 10, 16, 10), Child = row };

@@ -30,10 +30,11 @@ public sealed partial class MainWindow
                 else { AppWindow.Show(); BringToFront(); Navigate("library"); ShowGame(game); }
             }));
         }
-        foreach (var (id, title) in new[] { ("dashboard", "Pulpit"), ("library", "Gry"), ("statistics", "Statystyki"), ("booster", "Boost"), ("clicker", "Klikacz"), ("hardware", "Sprzęt"), ("settings", "Ustawienia") })
+        foreach (var (id, title) in new[] { ("dashboard", "Start"), ("gamemode", "Tryb gry"), ("repairs", "Naprawy"), ("backups", "Kopie"), ("resources", "Zasoby"), ("general", "Ogólne"),
+            ("apps", "Aplikacje"), ("network", "Sieć"), ("cleanup", "Sprzątanie"), ("booster", "Boost"), ("library", "Gry"), ("friends", "Znajomi"), ("statistics", "Statystyki"), ("clicker", "Klikacz"), ("hardware", "Sprzęt"), ("settings", "Ustawienia") })
             items.Add((title, "Strona", () => { AppWindow.Show(); BringToFront(); Navigate(id); }));
 
-        var box = new TextBox { PlaceholderText = "Szukaj gry lub strony…", FontSize = 20, MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var box = new TextBox { PlaceholderText = "⌕  Szukaj gier, zakładek i ustawień", FontSize = 16, MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Stretch };
         var results = new StackPanel { Spacing = 2 };
         var shown = new List<(string Title, string Kind, Action Run)>();
         var selected = 0;
@@ -52,15 +53,16 @@ public sealed partial class MainWindow
             for (var i = 0; i < shown.Count; i++)
             {
                 var item = shown[i];
-                var line = new Grid();
-                line.Children.Add(Label(item.Title, 15));
-                var kind = Label(item.Kind, 12, 0.5);
-                kind.HorizontalAlignment = HorizontalAlignment.Right;
-                line.Children.Add(kind);
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+                line.Children.Add(IconTile(item.Kind == "Strona" ? "\uE8A5" : "\uE7FC", item.Title));
+                var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                text.Children.Add(Label(item.Title, 14));
+                text.Children.Add(Label(item.Kind, 11, 0.5));
+                line.Children.Add(text);
                 var button = new Button
                 {
-                    Content = line, Height = 42, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0),
+                    Content = line, Height = 52, Padding = new Thickness(8, 0, 8, 0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+                    CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(0),
                     Background = i == selected ? Brush(110, AccentColor.R, AccentColor.G, AccentColor.B) : Brush(0, 0, 0, 0)
                 };
                 button.Click += (_, _) => Run(item.Run);
@@ -71,7 +73,7 @@ public sealed partial class MainWindow
         {
             shown.Clear();
             shown.AddRange(items.Where(i => i.Title.Contains(box.Text.Trim(), StringComparison.CurrentCultureIgnoreCase))
-                .OrderByDescending(i => i.Title.StartsWith(box.Text.Trim(), StringComparison.CurrentCultureIgnoreCase)).Take(7));
+                .OrderByDescending(i => i.Title.StartsWith(box.Text.Trim(), StringComparison.CurrentCultureIgnoreCase)).Take(5));
             selected = 0;
             Draw();
         }
@@ -89,9 +91,10 @@ public sealed partial class MainWindow
             e.Handled = true;
         };
 
-        var panel = new StackPanel { Padding = new Thickness(16), Spacing = 10, RequestedTheme = ElementTheme.Dark, Background = Brush(225, 14, 11, 22) };
+        var panel = new StackPanel { Padding = new Thickness(16), Spacing = 10, RequestedTheme = ElementTheme.Dark, Background = Brush(245, 9, 11, 30), BorderBrush = Brush(90, 106, 77, 245), BorderThickness = new Thickness(1) };
         panel.Children.Add(box);
         panel.Children.Add(results);
+        panel.Children.Add(Label("↑ ↓ wybór     ↵ otwórz     Esc zamknij", 11, 0.45));
         window.Content = panel;
         Filter();
 
@@ -101,7 +104,7 @@ public sealed partial class MainWindow
         window.AppWindow.IsShownInSwitchers = false;
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
         var scale = GetDpiForWindow(handle) / 96.0;
-        int width = (int)(560 * scale), height = (int)(410 * scale);
+        int width = (int)(560 * scale), height = (int)(440 * scale);
         var area = DisplayArea.Primary.WorkArea;
         window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(area.X + (area.Width - width) / 2, area.Y + area.Height / 5, width, height));
         var round = 2;

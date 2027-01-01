@@ -26,6 +26,8 @@ public sealed partial class MainWindow : Window
         Title = "Zyren Hub";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBar);
+        SearchButton.SizeChanged += (_, _) => Passthrough();
+        Root.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(Passthrough);
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 800));
         _timer.Tick += async (_, _) => await RefreshAsync();
         Closed += (_, _) => { _overlay?.Close(); _presentMon.Dispose(); _fps.Stop(); _timer.Stop(); Task.Run(_monitor.Dispose).Wait(2000); };

@@ -19,13 +19,13 @@ public sealed partial class MainWindow
     private void ShowGameMode()
     {
         var main = Section("TRYB GRY");
-        Add(main, "Włączaj sam przy starcie gry", _settings.GameMode, on => Save(_settings with { GameMode = on }));
+        Row(main, "Włączaj sam przy starcie gry", Switch("Włączaj sam przy starcie gry", _settings.GameMode, on => Save(_settings with { GameMode = on })));
         var apps = Section("ZAMYKAJ NA CZAS GRY (niezapisane rzeczy przepadną)");
         foreach (var (process, name) in Closable)
-            Add(apps, name, _settings.BoostClose.Contains(process), on => Save(_settings with
+            Row(apps, name, Switch(name, _settings.BoostClose.Contains(process), on => Save(_settings with
             {
                 BoostClose = on ? [.. _settings.BoostClose, process] : _settings.BoostClose.Where(p => p != process).ToArray()
-            }));
+            })));
     }
 
     private async Task ApplyGameModeAsync(Session? session, List<Game> games)
@@ -41,7 +41,7 @@ public sealed partial class MainWindow
             }
             else if (_settings.GameMode && games.FirstOrDefault(g => g.Id == session.GameId) is { } game)
             {
-                var freed = await Task.Run(() => Boost(game, _settings.BoostClose));
+                var freed = await Task.Run(() => BoostGame(game, _settings.BoostClose));
                 if (freed > 0) _tray?.Notify("Tryb gry", $"Zamknięte programy zajmowały około {freed >> 20} MB RAM");
             }
         }
@@ -49,7 +49,7 @@ public sealed partial class MainWindow
         _boosted = session?.GameId;
     }
 
-    private long Boost(Game game, string[] close)
+    private long BoostGame(Game game, string[] close)
     {
         long freed = 0;
         foreach (var process in Process.GetProcesses())

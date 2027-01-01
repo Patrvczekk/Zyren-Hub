@@ -15,6 +15,14 @@ public sealed partial class MainWindow
 
     private static readonly Dictionary<string, string> Icons = new()
     {
+        ["gamemode"] = "M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 M10,8 L16,12 L10,16 Z",
+        ["repairs"] = "M4,20 L13,11 M14,4 C11,6 12,12 18,12 L21,8 L17,7 L18,3 Z",
+        ["backups"] = "M4,6 C4,3 20,3 20,6 V18 C20,21 4,21 4,18 Z M4,12 C4,15 20,15 20,12",
+        ["resources"] = "M12,3 V15 M7,10 L12,15 L17,10 M4,20 H20",
+        ["general"] = "M4,7 H20 M4,17 H20 M9,4 V10 M15,14 V20",
+        ["apps"] = "M3,5 H21 V19 H3 Z M3,9 H21",
+        ["network"] = "M3,9 C8,4 16,4 21,9 M6,13 C10,10 14,10 18,13 M12,18 V18.5",
+        ["cleanup"] = "M14,3 L11,11 M7,11 H16 L18,21 H5 Z",
         ["friends"] = "M5,8 A4,4 0 1 0 13,8 A4,4 0 1 0 5,8 M2,20 C2,13 16,13 16,20 M17,5 C21,6 21,11 17,12 M19,15 C22,16 22,18 22,20",
         ["clicker"] = "M5,3 L19,12 L13,13 L16,20 L13,21 L10,14 L5,18 Z",
         ["dashboard"] = "M3,11 L12,3 L21,11 M5,10 V21 H19 V10",
@@ -80,17 +88,14 @@ public sealed partial class MainWindow
     {
         Pill.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(320) };
         SearchButton.Click += (_, _) => ShowSearch();
-        var mode = new Button { Content = "●  Tryb gry", Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(18, 0, 12, 0), Background = Brush(45, AccentColor.R, AccentColor.G, AccentColor.B), Margin = new Thickness(0, 0, 0, 10) };
-        mode.Click += (_, _) => { _boostTab = 4; if (_page == "booster") { ClearBelowTabs(); Body.Children.Clear(); ShowBooster(); } else Navigate("booster"); };
-        // przycisk stoi nad listą, więc pierwsza grupa nie dostaje przed nim kreski
-        Menu.Children.Add(mode);
-        Group(("dashboard", "Pulpit"), ("library", "Gry"), ("friends", "Znajomi"));
-        Group(("statistics", "Statystyki"), ("booster", "Boost"), ("clicker", "Klikacz"));
-        Group(("hardware", "Sprzęt"), ("settings", "Ustawienia"));
+        Group(("gamemode", "Tryb gry"));
+        Group(("dashboard", "Start"), ("repairs", "Naprawy"), ("backups", "Kopie"), ("resources", "Zasoby"));
+        Group(("general", "Ogólne"), ("apps", "Aplikacje"), ("network", "Sieć"), ("cleanup", "Sprzątanie"), ("booster", "Boost"));
+        Group(("library", "Gry"), ("friends", "Znajomi"), ("statistics", "Statystyki"), ("clicker", "Klikacz"), ("hardware", "Sprzęt"), ("settings", "Ustawienia"));
+        Menu.SizeChanged += (_, _) => MovePill();
         var exit = new Button { Content = "⏻  Wyjdź", Foreground = Brush(255, 232, 110, 120), Background = Brush(0, 0, 0, 0), BorderThickness = new Thickness(0), Margin = new Thickness(6, 10, 0, 0) };
         exit.Click += (_, _) => { _exiting = true; Close(); };
         Menu.Children.Add(exit);
-        Menu.SizeChanged += (_, _) => MovePill();
     }
 
     private void Group(params (string Id, string Title)[] items)

@@ -11,7 +11,8 @@ public sealed partial class MainWindow
 
     private void ShowCards(List<Tweak> all)
     {
-        string[] categories = ["Wydajność", "Prywatność", "Wygląd", "System"];
+        var categories = all.Select(t => t.Category).Distinct().ToList();
+        _tweakCategory = Math.Min(_tweakCategory, categories.Count - 1);
         var width = Math.Max(660, Root.ActualWidth - 330);
         var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12, Width = width };
         for (var i = 0; i < 3; i++) grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -56,7 +57,7 @@ public sealed partial class MainWindow
         bar.Children.Add(states);
         bar.Children.Add(count);
         bar.Children.Add(recommended);
-        Body.Children.Add(tabs);
+        if (categories.Count > 1) Body.Children.Add(tabs);
         Body.Children.Add(bar);
         Body.Children.Add(grid);
         Draw();

@@ -98,7 +98,8 @@ public sealed partial class MainWindow : Window
         // czujniki czytamy cały czas, żeby wykresy nie zaczynały się od nowa
         _timer.Start();
 
-        if (id == "friends")
+        if (ShowExtraPage(id)) { }
+        else if (id == "friends")
             ShowFriends();
         else if (id == "clicker")
             ShowClicker();

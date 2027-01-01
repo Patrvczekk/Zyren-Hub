@@ -114,7 +114,7 @@ public sealed partial class MainWindow : Window
         {
             if (id == "dashboard")
             {
-                Heading.Text = DateTime.Now.Hour is >= 5 and < 18 ? "Dzień dobry" : "Dobry wieczór";
+                Heading.Text = _myName == "" ? "Witaj ponownie" : $"Witaj ponownie, {_myName}";
                 if (_root is not null) Body.Children.Add(_root);
             }
             else

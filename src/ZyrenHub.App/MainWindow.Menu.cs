@@ -103,14 +103,14 @@ public sealed partial class MainWindow
             var path = (Shapes.Path)glyph.Child;
             path.Stroke = new SolidColorBrush(Ink);
             path.StrokeThickness = 1.6;
-            glyph.Width = glyph.Height = 20;
-            var text = new TextBlock { Text = title, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Ink) };
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+            glyph.Width = glyph.Height = 15;
+            var text = new TextBlock { Text = title, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Ink) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             row.Children.Add(glyph);
             row.Children.Add(text);
             var button = new Button
             {
-                Content = row, Height = 44, Padding = new Thickness(18, 0, 12, 0), CornerRadius = new CornerRadius(22),
+                Content = row, Height = 34, Padding = new Thickness(12, 0, 8, 0), CornerRadius = new CornerRadius(8),
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
                 Background = Brush(0, 0, 0, 0), BorderThickness = new Thickness(0)
             };
@@ -141,10 +141,11 @@ public sealed partial class MainWindow
         foreach (var (key, ink) in _menuInk)
         {
             var color = new SolidColorBrush(key == id ? Dark : Ink);
-            ink.Icon.Stroke = color;
+            ink.Icon.Stroke = new SolidColorBrush(key == id ? Windows.UI.Color.FromArgb(255, 156, 136, 255) : Ink);
             ink.Text.Foreground = color;
             ink.Text.FontWeight = key == id ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
         }
+        if (Icons.ContainsKey(id)) HeaderIcon.Child = Icon(id);
         MovePill();
     }
 

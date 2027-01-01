@@ -6,7 +6,7 @@ public static class Personalization
 {
     public static IReadOnlyList<Accent> Accents { get; } =
     [
-        new("Fiolet", "#9B7BF7", "#BBA6FA", "#7F5FE0"),
+        new("Fiolet", "#6A4DF5", "#9C88FF", "#4C33CC"),
         new("Niebieski", "#4C9EEB", "#8CC2F5", "#2F7FCC"),
         new("Zielony", "#3FB98C", "#84D6B5", "#2A9A70"),
         new("Różowy", "#E06BA8", "#EDA3C9", "#C24D8A"),

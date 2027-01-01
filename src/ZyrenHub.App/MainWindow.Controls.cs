@@ -91,16 +91,16 @@ public sealed partial class MainWindow
     private Button Switch(string title, bool value, Action<bool> changed)
     {
         var on = value;
-        var track = new Grid { Width = 64, Height = 29, CornerRadius = new CornerRadius(14.5) };
-        var thumb = new Border { Width = 39, Height = 25, CornerRadius = new CornerRadius(12.5), Background = new SolidColorBrush(Microsoft.UI.Colors.White), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(2, 0, 0, 0), TranslationTransition = new Vector3Transition() };
+        var track = new Grid { Width = 44, Height = 24, CornerRadius = new CornerRadius(12) };
+        var thumb = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(Microsoft.UI.Colors.White), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(3, 0, 0, 0), TranslationTransition = new Vector3Transition() };
         track.Children.Add(thumb);
         void Draw()
         {
             track.Background = on ? new SolidColorBrush(AccentColor) : Brush(110, 120, 115, 135);
-            thumb.Translation = new Vector3(on ? 21 : 0, 0, 0);
+            thumb.Translation = new Vector3(on ? 20 : 0, 0, 0);
         }
         Draw();
-        var button = new Button { Content = track, Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, CornerRadius = new CornerRadius(14.5), BorderThickness = new Thickness(0) };
+        var button = new Button { Content = track, Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{title}: przełącznik");
         button.Click += (_, _) =>
         {
@@ -116,7 +116,7 @@ public sealed partial class MainWindow
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         var thumb = new Border
         {
-            HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(19), Width = 0,
+            HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(7), Width = 0,
             Background = Brush(70, AccentColor.R, AccentColor.G, AccentColor.B),
             BorderBrush = Brush(190, AccentColor.R, AccentColor.G, AccentColor.B), BorderThickness = new Thickness(1),
             TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(280) }
@@ -133,7 +133,7 @@ public sealed partial class MainWindow
         for (var i = 0; i < options.Count; i++)
         {
             var index = i;
-            var button = new Button { Content = options[i], Height = 38, Padding = new Thickness(18, 0, 18, 0), Background = Brush(0, 0, 0, 0), BorderThickness = new Thickness(0) };
+            var button = new Button { Content = options[i], Height = 32, FontSize = 13, CornerRadius = new CornerRadius(7), Padding = new Thickness(14, 0, 14, 0), Background = Brush(0, 0, 0, 0), BorderThickness = new Thickness(0) };
             button.Click += (_, _) => { if (index == selected) return; selected = index; Draw(); changed(index); };
             buttons.Add(button);
             row.Children.Add(button);
@@ -143,7 +143,7 @@ public sealed partial class MainWindow
         var layers = new Grid();
         layers.Children.Add(thumb);
         layers.Children.Add(row);
-        return new Border { Tag = "tabs", Background = Brush(22, 255, 255, 255), CornerRadius = new CornerRadius(23), Padding = new Thickness(4), Child = layers };
+        return new Border { Tag = "tabs", Background = Brush(22, 255, 255, 255), CornerRadius = new CornerRadius(10), BorderBrush = Brush(35, 185, 196, 255), BorderThickness = new Thickness(1), Padding = new Thickness(3), Child = layers };
     }
 
     private bool HasTabs => Body.Children.Any(c => c is FrameworkElement { Tag: "tabs" });

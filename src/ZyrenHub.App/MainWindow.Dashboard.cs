@@ -10,7 +10,7 @@ namespace ZyrenHub.App;
 public sealed partial class MainWindow
 {
     private const int HistoryLength = 60;
-    private sealed record Tile(TextBlock Title, TextBlock Big, TextBlock Badge, StackPanel Rows, LiveChart Chart, List<double> History);
+    private sealed record Tile(TextBlock Title, TextBlock Big, TextBlock Badge, StackPanel Rows, LiveChart Chart, List<double> History, ProgressBar Bar);
     private readonly Dictionary<string, Tile> _tiles = new();
     private StackPanel? _root, _shelf;
     private Grid? _grid;
@@ -114,40 +114,27 @@ public sealed partial class MainWindow
                 : key == "ram" ? Windows.UI.Color.FromArgb(255, 110, 168, 255) : Windows.UI.Color.FromArgb(255, 217, 122, 240);
             var accent = new SolidColorBrush(c);
             tile = new(Label("", 15), Label("", 40), Label("", 12), new StackPanel(),
-                new LiveChart(c), new List<double>());
-            tile.Big.FontFamily = new FontFamily("Bahnschrift");
+                new LiveChart(c), new List<double>(), new ProgressBar { Maximum = 100, Height = 3, MinHeight = 3 });
+            tile.Big.FontSize = 46;
             tile.Title.MaxLines = 1;
             tile.Title.TextTrimming = TextTrimming.CharacterEllipsis;
             tile.Title.TextWrapping = TextWrapping.NoWrap;
 
-            var head = new StackPanel { Spacing = 2 };
-            head.Children.Add(Label(key == "cpu" ? "PROCESOR" : key == "ram" ? "PAMIĘĆ" : "GRAFIKA", 11, 0.5));
-            head.Children.Add(tile.Title);
-            var live = Label("● NA ŻYWO", 10);
-            live.Foreground = accent;
-            var pulse = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation { From = 1, To = 0.3, Duration = new Duration(TimeSpan.FromSeconds(1)), AutoReverse = true, RepeatBehavior = Microsoft.UI.Xaml.Media.Animation.RepeatBehavior.Forever };
-            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(pulse, live);
-            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(pulse, "Opacity");
-            var blink = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
-            blink.Children.Add(pulse);
-            live.Loaded += (_, _) => blink.Begin();
-            var activity = new StackPanel { Spacing = 8 };
-            activity.Children.Add(live);
-            activity.Children.Add(tile.Chart.View);
-
-            var panel = new StackPanel { Spacing = 12 };
-            panel.Children.Add(head);
+            var panel = new StackPanel { Spacing = 10 };
+            var icon = IconTile(key == "cpu" ? "\uE950" : key == "ram" ? "\uE964" : "\uE7F4");
+            icon.HorizontalAlignment = HorizontalAlignment.Left;
+            panel.Children.Add(icon);
             panel.Children.Add(tile.Big);
-            panel.Children.Add(tile.Badge);
-            tile.Rows.MinHeight = 128;
+            panel.Children.Add(Label(key == "cpu" ? "Użycie CPU" : key == "ram" ? "Użycie RAM" : "Użycie GPU", 13, 0.8));
+            panel.Children.Add(new Border { Height = 1, Background = Brush(30, 185, 196, 255), Margin = new Thickness(0, 6, 0, 0) });
+            panel.Children.Add(tile.Title);
+            tile.Title.FontSize = 12;
+            tile.Title.Opacity = 0.6;
+            panel.Children.Add(tile.Bar);
+            panel.Children.Add(tile.Chart.View);
             panel.Children.Add(tile.Rows);
-            panel.Children.Add(new Border { Background = Brush(50, 0, 0, 0), CornerRadius = new CornerRadius(14), Padding = new Thickness(12), Child = activity });
             var card = Card(panel);
-            card.Background = new LinearGradientBrush
-            {
-                StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0.6, 1),
-                GradientStops = { new GradientStop { Color = Windows.UI.Color.FromArgb(52, c.R, c.G, c.B), Offset = 0 }, new GradientStop { Color = Windows.UI.Color.FromArgb(10, 255, 255, 255), Offset = 0.6 } }
-            };
+            Appear(card, _tiles.Count);
             Place(_grid!, card, key == "cpu" ? 0 : key == "ram" ? 1 : 2);
             _tiles[key] = tile;
         }
@@ -159,15 +146,11 @@ public sealed partial class MainWindow
 
         tile.Title.Text = title;
         CountTo(tile.Big, percent, load.ToString()!);
-        tile.Big.Foreground = percent >= 85 ? Brush(255, 255, 107, 129) : percent >= 60 ? Brush(255, 255, 196, 92) : Brush(255, 94, 230, 160);
+        tile.Bar.Value = percent ?? 0;
+        tile.Big.Foreground = percent >= 85 ? Brush(255, 255, 107, 129) : Brush(255, 235, 238, 255);
         tile.Badge.Text = percent is double used ? $"▲ {100 - used:0} % zapasu" : "brak odczytu";
 
         var rows = extra.ToList();
-        if (tile.History.Count > 0)
-        {
-            rows.Add(("Średnio", $"{tile.History.Average():0} %"));
-            rows.Add(("Szczyt", $"{tile.History.Max():0} %"));
-        }
         tile.Rows.Children.Clear();
         foreach (var (name, text) in rows)
         {
